@@ -350,3 +350,41 @@ export type TemplatesInfo = {
     readonly permisos: readonly { readonly code: string; readonly nombre: string }[];
   }[];
 };
+
+/** Canal de WhatsApp de un restaurante (`GET /plataforma/restaurantes/:id/canal`). */
+export type ChannelMode = "coexistencia" | "dedicado" | "sandbox";
+export type ChannelState = "pendiente" | "activo" | "pausado" | "desconectado";
+
+export type ChannelRow = {
+  readonly id: number;
+  readonly sucursal_id: number | null;
+  readonly proveedor: string;
+  readonly phone_number_id: string;
+  readonly numero_e164: string;
+  readonly modo_conexion: ChannelMode;
+  readonly estado: ChannelState;
+  readonly actualizado: string;
+};
+
+export type ChannelInfo = {
+  readonly canales: readonly ChannelRow[];
+  readonly modulo_canal: boolean;
+  readonly modulo_agente: boolean;
+  readonly agente_activo: boolean;
+};
+
+export type ChannelBody = {
+  readonly phone_number_id: string;
+  readonly numero_e164: string;
+  readonly modo_conexion: ChannelMode;
+  readonly sucursal_id: number | null;
+  readonly estado: ChannelState;
+  readonly activar_agente: boolean;
+};
+
+export type ChannelSaved = {
+  readonly canal: ChannelRow;
+  readonly creado: boolean;
+  readonly modulos_activados: readonly string[];
+  readonly agente_activo: boolean;
+};

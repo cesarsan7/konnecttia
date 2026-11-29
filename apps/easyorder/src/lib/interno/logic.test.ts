@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   activeDependents,
   canCancelModule,
+  channelActivationPlan,
   codeSettingsForm,
   deleteConfirmed,
   EMPTY_OPENING_DATA,
@@ -11,6 +12,7 @@ import {
   methodsThatWouldBeRemoved,
   moduleToggle,
   type NewRestaurantForm,
+  normalizePhone,
   parseDecimal,
   platformErrorMessage,
   sameCodeSettings,
@@ -20,6 +22,7 @@ import {
   templateImpact,
   toCodeSettingsBody,
   toNewRestaurantBody,
+  validateChannelForm,
   validateCodeSettings,
   validateNewRestaurant,
   validateRoleForm,
@@ -449,5 +452,55 @@ describe("clonar y borrar (interno)", () => {
     expect(deleteConfirmed("bar", "bar-nuevo", 3)).toBe(false);
     expect(deleteConfirmed("", "bar-nuevo", 3)).toBe(false);
     expect(deleteConfirmed("3", null, 3)).toBe(true);
+  });
+});
+
+describe("canal de WhatsApp", () => {
+  it("normaliza el teléfono tal como lo escribe una persona", () => {
+    expect(normalizePhone("+34 613 598 934")).toBe("+34613598934");
+    expect(normalizePhone("0034 613-598-934")).toBe("+34613598934");
+    expect(normalizePhone("+1 (631) 704-3404")).toBe("+16317043404");
+  });
+
+  it("rechaza lo que no es un número internacional", () => {
+    expect(normalizePhone("613598934")).toBeNull();
+    expect(normalizePhone("+0123456789")).toBeNull();
+    expect(normalizePhone("+34 abc")).toBeNull();
+    expect(normalizePhone("")).toBeNull();
+  });
+
+  it("valida el formulario", () => {
+    expect(validateChannelForm("+34 613 598 934", "597907523413541")).toEqual({});
+    expect(validateChannelForm("613", "x").numero).toBeDefined();
+    expect(validateChannelForm("+34613598934", "con espacios").identificador).toBeDefined();
+    expect(validateChannelForm("+34613598934", "").identificador).toBeDefined();
+  });
+
+  it("explica lo que hará «Activar WhatsApp» y no dice nada si ya está todo", () => {
+    expect(
+      channelActivationPlan({ modulo_canal: false, modulo_agente: false, agente_activo: false }),
+    ).toEqual([
+      "activar el módulo «Conexión de WhatsApp»",
+      "activar el módulo «Agente de WhatsApp con IA»",
+      "encender el agente",
+    ]);
+    expect(
+      channelActivationPlan({ modulo_canal: true, modulo_agente: true, agente_activo: false }),
+    ).toEqual(["encender el agente"]);
+    expect(
+      channelActivationPlan({ modulo_canal: true, modulo_agente: true, agente_activo: true }),
+    ).toEqual([]);
+  });
+
+  it("traduce los errores del canal", () => {
+    expect(platformErrorMessage(409, { error: "conflict", reason: "number_in_use" })).toMatch(
+      /otro restaurante/,
+    );
+    expect(platformErrorMessage(422, { error: "unprocessable", reason: "unknown_branch" })).toMatch(
+      /local/,
+    );
+    expect(platformErrorMessage(422, { error: "unprocessable", reason: "channel_active" })).toMatch(
+      /desconectado/,
+    );
   });
 });

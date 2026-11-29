@@ -6,6 +6,7 @@ import { platformErrorMessage } from "@/lib/interno/logic";
 import type { RestaurantDetail as Detail } from "@/lib/interno/types";
 import { AgentRestaurantSection } from "./AgentRestaurantSection";
 import { AntifraudCodeSection } from "./AntifraudCodeSection";
+import { ChannelSection } from "./ChannelSection";
 import { usePlatform } from "./InternalShell";
 import { LifecycleSection } from "./LifecycleSection";
 import { MenuImportSection } from "./MenuImportSection";
@@ -102,6 +103,7 @@ export function RestaurantDetail({ id }: { readonly id: number }) {
       <PlanModulesSection detail={detail} onChanged={load} />
       <PaymentMethodsSection detail={detail} onChanged={load} />
       <AntifraudCodeSection detail={detail} onChanged={load} />
+      <ChannelSection detail={detail} onChanged={load} />
       <AgentRestaurantSection id={restaurant.id} />
       <RolesSection detail={detail} />
       <MenuImportSection detail={detail} onChanged={load} />
