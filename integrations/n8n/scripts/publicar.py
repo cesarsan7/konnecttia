@@ -26,6 +26,7 @@ Uso:
   python3 integrations/n8n/scripts/publicar.py
   python3 integrations/n8n/scripts/publicar.py "[Canal] Entrada Kapso" "[Canal] Enviar mensaje"
   python3 integrations/n8n/scripts/publicar.py --activar "[Canal] Entrada Kapso"
+  python3 integrations/n8n/scripts/publicar.py --entorno prod --flujos-de staging --dry-run
 
 Los marcadores `__NOMBRE__` se sustituyen igual que en renderizar.py (mismos valores de
 `.env.<entorno>`), así que los flujos con URLs del entorno se publican ya renderizados.
@@ -178,7 +179,14 @@ def cuerpo_api(flujo: dict) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("flujos", nargs="*", help="nombres de flujo a publicar (por defecto, todos)")
-    parser.add_argument("--entorno", default="staging")
+    parser.add_argument("--entorno", default="staging", help="lee .env.<entorno> (URL de n8n, ids de credenciales)")
+    parser.add_argument(
+        "--flujos-de",
+        default=None,
+        metavar="CARPETA",
+        help="carpeta de flows/ de donde salen los flujos (por defecto, la del entorno). "
+        "Producción usa los mismos flujos que staging: --entorno prod --flujos-de staging",
+    )
     parser.add_argument("--dry-run", action="store_true", help="solo mostrar qué se haría")
     parser.add_argument("--activar", nargs="*", default=[], metavar="NOMBRE", help="activar estos flujos al terminar")
     args = parser.parse_args()
@@ -187,7 +195,7 @@ def main() -> None:
     if not valores.get("N8N_URL"):
         sys.exit(f"Falta N8N_URL (en .env.{args.entorno} o como variable de entorno)")
 
-    carpeta = N8N / "flows" / args.entorno
+    carpeta = N8N / "flows" / (args.flujos_de or args.entorno)
     flujos = cargar_flujos(carpeta, valores, args.flujos)
     api = Api(valores["N8N_URL"], valores.get("N8N_API_KEY"))
 
