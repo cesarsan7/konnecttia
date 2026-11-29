@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    # Las actualizaciones menores y de parches llegan en UN solo PR: al fusionar varios PR de
+    # dependencias seguidos, pnpm-lock.yaml quedó con entradas duplicadas y el despliegue falló
+    # (28/11/2026). Las versiones mayores siguen en PR aparte, para revisarlas una a una.
+    groups:
+      npm-menores-y-parches:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
