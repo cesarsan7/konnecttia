@@ -15,14 +15,14 @@
     "@konnecttia/access": "workspace:*",
     "@konnecttia/domain": "workspace:*",
     "@konnecttia/notifications": "workspace:*",
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.119.2",
     "hono": "^4.13.22",
-    "postgres": "^4.1.0",
+    "postgres": "^4.1.1",
     "web-push": "^4.0.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/web-push": "^3.6.4",
     "esbuild": "^0.28.2",
     "tsx": "^4.20.0"
