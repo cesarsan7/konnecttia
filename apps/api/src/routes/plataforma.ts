@@ -61,6 +61,7 @@ import {
 import { TRIAL_PLAN } from "../repositories/trial";
 import { legacyRole, rolesOf } from "./panel-team";
 import { registerPlatformAgentRoutes } from "./plataforma-agente";
+import { registerPlatformChannelRoutes } from "./plataforma-canal";
 import { registerPlatformTeamRoutes } from "./plataforma-equipo";
 import { registerPlatformTemplateRoutes } from "./plataforma-plantillas";
 import { registerPlatformTrialRoutes } from "./plataforma-pruebas";
@@ -1014,6 +1015,7 @@ export function plataformaRoutes(deps: AppDeps) {
   registerPlatformTrialRoutes(app, deps);
   registerPlatformTemplateRoutes(app, deps);
   registerPlatformAgentRoutes(app, deps);
+  registerPlatformChannelRoutes(app, deps);
   registerPlatformTeamRoutes(app, deps);
   registerPlatformSupportRoutes(app, deps);
 

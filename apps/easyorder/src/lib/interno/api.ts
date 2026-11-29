@@ -2,6 +2,9 @@ import type { AgentParam } from "../agent-params";
 import type { ApiResult } from "../api";
 import type { ApiErrorBody } from "../types";
 import type {
+  ChannelBody,
+  ChannelInfo,
+  ChannelSaved,
   CodeSettingsBody,
   CodeSettingsInfo,
   CreatedRestaurant,
@@ -146,6 +149,13 @@ export function createPlatformApi(baseUrl: string, getToken: () => Promise<strin
       }>(`/restaurantes/${id}/agente`),
     saveRestaurantAgent: (id: number, valores: Record<string, unknown>) =>
       put<{ ok: boolean }>(`/restaurantes/${id}/agente`, { valores }),
+    restaurantChannel: (id: number) => request<ChannelInfo>(`/restaurantes/${id}/canal`),
+    saveChannel: (id: number, body: ChannelBody) =>
+      put<ChannelSaved>(`/restaurantes/${id}/canal`, body),
+    deleteChannel: (id: number, canalId: number) =>
+      request<{ eliminado: boolean }>(`/restaurantes/${id}/canal/${canalId}`, {
+        method: "DELETE",
+      }),
     templates: () => request<TemplatesInfo>("/plantillas"),
     createTemplate: (body: RoleBody) =>
       request<{ id: number }>("/plantillas", { method: "POST", body: JSON.stringify(body) }),

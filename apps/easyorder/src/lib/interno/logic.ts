@@ -294,6 +294,10 @@ const REASONS: Record<string, string> = {
   module_not_active: "El restaurante no tiene ese módulo.",
   dependency_missing: "Antes hay que activar los módulos de los que depende.",
   has_dependents: "Otros módulos activos dependen de este. Desactívalos antes.",
+  number_in_use:
+    "Ese número ya está asignado a otro restaurante. Desconéctalo y elimínalo allí antes de usarlo aquí.",
+  unknown_branch: "Ese local no pertenece al restaurante.",
+  channel_active: "El canal está activo. Márcalo como desconectado antes de eliminarlo.",
   platform_role_insufficient: "Tu usuario solo puede consultar. Pide a un administrador el cambio.",
   not_platform_member: "Tu usuario no pertenece al equipo de Konnecttia.",
 };
@@ -507,4 +511,42 @@ export function toCodeSettingsBody(form: CodeSettingsForm): CodeSettingsBody {
 export function sameCodeSettings(a: CodeSettingsForm, b: CodeSettingsForm): boolean {
   const body = (form: CodeSettingsForm) => JSON.stringify(toCodeSettingsBody(form));
   return body(a) === body(b);
+}
+
+/**
+ * Número de teléfono como lo escribe una persona («+34 613 598 934», «0034613598934») al formato
+ * que guarda la base (+34613598934). Devuelve null si no se reconoce un número internacional.
+ */
+export function normalizePhone(raw: string): string | null {
+  const compact = raw.replace(/[\s().-]/g, "");
+  const international = compact.startsWith("00") ? `+${compact.slice(2)}` : compact;
+  return /^\+[1-9][0-9]{6,14}$/.test(international) ? international : null;
+}
+
+export type ChannelFormErrors = { numero?: string; identificador?: string };
+
+/** Valida el formulario del canal (la API repite las comprobaciones). */
+export function validateChannelForm(numero: string, identificador: string): ChannelFormErrors {
+  const errors: ChannelFormErrors = {};
+  if (normalizePhone(numero) === null) {
+    errors.numero = "Escribe el número con prefijo internacional, por ejemplo +34 600 000 000.";
+  }
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(identificador.trim())) {
+    errors.identificador =
+      "Pega el identificador del número de Kapso: solo letras, números y guiones.";
+  }
+  return errors;
+}
+
+/** Resumen de lo que hará «Activar WhatsApp», para mostrarlo antes de guardar. */
+export function channelActivationPlan(info: {
+  readonly modulo_canal: boolean;
+  readonly modulo_agente: boolean;
+  readonly agente_activo: boolean;
+}): string[] {
+  const steps: string[] = [];
+  if (!info.modulo_canal) steps.push("activar el módulo «Conexión de WhatsApp»");
+  if (!info.modulo_agente) steps.push("activar el módulo «Agente de WhatsApp con IA»");
+  if (!info.agente_activo) steps.push("encender el agente");
+  return steps;
 }

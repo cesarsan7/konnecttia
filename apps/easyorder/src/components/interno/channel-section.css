@@ -1,0 +1,70 @@
+.k-ch {
+  display: grid;
+  gap: 12px;
+}
+
+.k-ch .k-title,
+.k-ch p {
+  margin: 0;
+}
+
+.k-ch-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.k-ch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line, #e5e7eb);
+}
+
+.k-ch-state {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #eef2f4;
+}
+
+.k-ch-state-activo {
+  background: #d9f2e6;
+}
+
+.k-ch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.k-ch-form {
+  display: grid;
+  gap: 12px;
+}
+
+.k-ch-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.k-ch-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--teal);
+}
+
+.k-ch-submit {
+  display: flex;
+}

@@ -109,6 +109,28 @@ export const INTERNO_HELP = {
       ejemplo: "Un cliente sin cuenta bancaria registrada: permite solo efectivo y tarjeta.",
     },
   ],
+  whatsapp: [
+    {
+      campo: "Identificador del número (Kapso)",
+      para: "Es lo que une un mensaje entrante con este restaurante: el agente busca el restaurante por este identificador.",
+      como: "Cópialo del panel de Kapso, en Connected numbers, en el número ya conectado. Un identificador solo puede estar en un restaurante.",
+      ejemplo: "Una cadena de cifras como la que aparece en los detalles del número.",
+      cuidado: "Si lo pegas mal, el agente no reconocerá los mensajes de ese número.",
+    },
+    {
+      campo: "Modo de conexión",
+      para: "Cómo está conectado el número en Kapso.",
+      como: "Coexistencia: el restaurante sigue usando la app WhatsApp Business en su teléfono junto al agente. Dedicado: solo API, sin la app. Sandbox: número compartido de pruebas.",
+      ejemplo: "Un local pequeño que atiende desde el móvil → coexistencia.",
+    },
+    {
+      campo: "Activar WhatsApp",
+      para: "Dejar el canal funcionando en un solo paso.",
+      como: "Guarda el número, activa los módulos del canal y del agente si faltan y enciende el agente. Si el número ya existía, solo lo actualiza.",
+      cuidado:
+        "Para cambiar un número de restaurante, primero márcalo como desconectado y elimínalo en el restaurante donde está.",
+    },
+  ],
   alta: [
     {
       campo: "Alta autoservicio abierta",
