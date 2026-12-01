@@ -1,0 +1,330 @@
+<title>Estimador de impresión</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Marca Konnecttia (arena, noche volcánica, teal y coral). Layout: preguntas a la izquierda, recomendación como ticket a la derecha; en móvil, debajo con barra fija. */
+:root{
+  --bg:#fbf7f1; --surface:#ffffff; --fg:#0e2a33; --muted:#4e6168; --line:#e6dccf;
+  --accent:#0d7c72; --accent-fg:#ffffff; --accent-text:#0a5f58; --tint:#d9f2ee; --chip:#f3ebdf;
+  --coral:#ff6a4d; --coral-fg:#0e2a33;
+  --warn:#8a3a22; --warn-bg:#ffe5dd; --warn-line:#f3b9a8;
+  --logo-l:block; --logo-d:none;
+  --display:'Bricolage Grotesque','Manrope',system-ui,sans-serif;
+  --sans:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e2a33; --surface:#143a46; --fg:#fbf7f1; --muted:#b4c4c8; --line:#27505c;
+  --accent:#3cc2b2; --accent-fg:#0e2a33; --accent-text:#5fd3c4; --tint:#1b4a54; --chip:#1a4350;
+  --coral:#ff8a70; --coral-fg:#0e2a33;
+  --warn:#ffb9a8; --warn-bg:#4a2a24; --warn-line:#7a4437;
+  --logo-l:none; --logo-d:block; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0e2a33; --surface:#143a46; --fg:#fbf7f1; --muted:#b4c4c8; --line:#27505c;
+  --accent:#3cc2b2; --accent-fg:#0e2a33; --accent-text:#5fd3c4; --tint:#1b4a54; --chip:#1a4350;
+  --coral:#ff8a70; --coral-fg:#0e2a33;
+  --warn:#ffb9a8; --warn-bg:#4a2a24; --warn-line:#7a4437;
+  --logo-l:none; --logo-d:block; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:20px 90px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto}
+.logo{height:30px;width:auto;max-width:100%;margin:0 0 14px}
+.logo-l{display:var(--logo-l)}.logo-d{display:var(--logo-d)}
+header h1{font-family:var(--display);font-size:1.7rem;line-height:1.15;margin:0 0 4px;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:60ch}
+.grid{display:grid;gap:16px;margin-top:18px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  .side{position:sticky;top:16px}.bar{display:none!important}body{padding-bottom:32px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+.card h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);margin:0 0 12px;font-weight:700}
+.q{margin:0 0 16px}.q:last-child{margin-bottom:0}
+.q legend,.q .ql{font-weight:700;padding:0;margin:0 0 2px;display:block}
+.q .help{color:var(--muted);font-size:.85rem;margin:0 0 8px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-block;padding:9px 13px;border:1px solid var(--line);background:var(--chip);border-radius:10px;cursor:pointer;min-height:40px;font-size:.92rem}
+.chip input:checked+span{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.chip input:focus-visible+span,input[type=text]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);min-height:44px;margin-top:6px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:9px 13px;border-radius:10px;cursor:pointer;min-height:40px}
+button.primary{background:var(--coral);color:var(--coral-fg);border-color:var(--coral);font-weight:700}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note{font-size:.85rem;color:var(--muted);margin:10px 0 0}
+.ticket{background:var(--surface);border:1px solid var(--line);border-top:2px dashed var(--muted);border-bottom:2px dashed var(--muted);border-radius:6px;padding:18px 16px}
+.tk-head{font-family:var(--mono);font-weight:600;font-size:.78rem;letter-spacing:.12em;color:var(--muted);margin:0 0 8px;overflow-wrap:anywhere}
+.ticket h2{font-family:var(--display);font-size:1.3rem;line-height:1.2;margin:0 0 10px;text-wrap:balance}
+.tags{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tags li{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-weight:600;font-size:.9rem;min-width:0}
+.tags small{display:block;font-family:var(--mono);font-weight:500;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pitch{margin:0 0 12px;padding:10px 12px;background:var(--tint);border-radius:10px}
+.ticket h3{font-family:var(--mono);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 6px;color:var(--muted)}
+.ticket ol,.ticket ul.l{margin:0;padding-left:1.25rem}
+.ticket li{margin:0 0 5px}
+.warnbox{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 12px;margin-top:14px}
+.warnbox h3{margin-top:0;color:var(--warn)}
+.warnbox ul{margin:0;padding-left:1.1rem}
+.empty{color:var(--muted)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--accent);color:var(--accent-fg);text-decoration:none;
+  display:flex;gap:10px;align-items:center;justify-content:space-between;
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar strong{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar span{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em}
+textarea{width:100%;min-height:150px;font:inherit;font-size:.85rem;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px}
+footer{margin-top:6px;color:var(--muted);font-size:.82rem;max-width:70ch}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <svg class="logo logo-l" xmlns="http://www.w3.org/2000/svg" viewBox="0 -800 5210 860" role="img" aria-label="Konnecttia"><path d="M53 0V-710H203V-323Q235 -342 261.5 -366.0Q288 -390 309.0 -416.5Q330 -443 345.5 -471.0Q361 -499 371 -527H546Q534 -488 511.5 -450.0Q489 -412 456.5 -379.5Q424 -347 381.5 -322.5Q339 -298 287 -286V-273Q353 -284 396.0 -273.0Q439 -262 465.0 -235.5Q491 -209 506.0 -173.0Q521 -137 531 -98L553 0H388L376 -65Q367 -108 355.0 -141.0Q343 -174 318.5 -193.0Q294 -212 247 -212H203V0Z M867 14Q789 14 729.0 -17.0Q669 -48 635.5 -109.5Q602 -171 602 -264Q602 -358 636.5 -419.0Q671 -480 731.0 -510.5Q791 -541 868 -541Q947 -541 1007.0 -510.0Q1067 -479 1100.5 -417.5Q1134 -356 1134 -263Q1134 -168 1099.0 -106.5Q1064 -45 1003.5 -15.5Q943 14 867 14ZM872 -99Q907 -99 931.0 -116.5Q955 -134 967.5 -169.0Q980 -204 980 -254Q980 -308 967.0 -345.0Q954 -382 928.0 -402.0Q902 -422 864 -422Q830 -422 805.5 -404.5Q781 -387 768.5 -352.0Q756 -317 756 -266Q756 -184 786.5 -141.5Q817 -99 872 -99Z M1217 0V-307V-527H1343V-344H1358Q1368 -411 1390.5 -454.5Q1413 -498 1450.0 -519.5Q1487 -541 1540 -541Q1630 -541 1676.0 -479.0Q1722 -417 1722 -288V0H1568V-270Q1568 -343 1547.0 -377.0Q1526 -411 1483 -411Q1446 -411 1421.0 -388.0Q1396 -365 1383.0 -321.0Q1370 -277 1370 -215V0Z M1821 0V-307V-527H1947V-344H1962Q1972 -411 1994.5 -454.5Q2017 -498 2054.0 -519.5Q2091 -541 2144 -541Q2234 -541 2280.0 -479.0Q2326 -417 2326 -288V0H2172V-270Q2172 -343 2151.0 -377.0Q2130 -411 2087 -411Q2050 -411 2025.0 -388.0Q2000 -365 1987.0 -321.0Q1974 -277 1974 -215V0Z M2673 14Q2604 14 2553.5 -5.0Q2503 -24 2469.0 -59.5Q2435 -95 2418.5 -144.0Q2402 -193 2402 -253Q2402 -314 2418.5 -366.0Q2435 -418 2467.5 -457.5Q2500 -497 2549.5 -519.0Q2599 -541 2663 -541Q2726 -541 2774.0 -519.5Q2822 -498 2852.5 -458.0Q2883 -418 2895.5 -362.0Q2908 -306 2901 -236L2500 -232V-315L2801 -319L2761 -275Q2767 -325 2756.0 -357.5Q2745 -390 2721.0 -406.0Q2697 -422 2664 -422Q2627 -422 2601.0 -402.0Q2575 -382 2561.5 -345.5Q2548 -309 2548 -258Q2548 -175 2581.5 -136.5Q2615 -98 2673 -98Q2700 -98 2718.0 -105.0Q2736 -112 2747.5 -124.5Q2759 -137 2765.0 -152.5Q2771 -168 2773 -185L2909 -165Q2905 -129 2890.5 -97.0Q2876 -65 2848.0 -40.0Q2820 -15 2777.0 -0.5Q2734 14 2673 14Z M3237 14Q3168 14 3117.0 -6.0Q3066 -26 3032.5 -63.0Q2999 -100 2982.5 -149.5Q2966 -199 2966 -257Q2966 -317 2982.5 -368.5Q2999 -420 3032.5 -459.0Q3066 -498 3116.0 -519.5Q3166 -541 3233 -541Q3305 -541 3354.0 -515.5Q3403 -490 3429.5 -447.5Q3456 -405 3459 -352L3321 -320Q3320 -354 3308.0 -376.5Q3296 -399 3275.0 -410.5Q3254 -422 3227 -422Q3201 -422 3181.5 -412.0Q3162 -402 3148.0 -381.5Q3134 -361 3127.0 -332.0Q3120 -303 3120 -264Q3120 -211 3133.5 -174.0Q3147 -137 3173.5 -118.5Q3200 -100 3239 -100Q3278 -100 3299.5 -116.5Q3321 -133 3330.0 -159.0Q3339 -185 3339 -211L3476 -190Q3476 -150 3462.0 -113.0Q3448 -76 3418.5 -47.5Q3389 -19 3344.0 -2.5Q3299 14 3237 14Z" fill="#0E2A33"/><g transform="translate(3494.6 -814.0) scale(7.4)"><defs><mask id="kw" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#fff"/><g transform="rotate(-9 40 100.5)"><path d="M40 100.5 L40 46 M16 46 L86 46" stroke="#000" stroke-width="25.4" stroke-linecap="round" fill="none"/></g></mask></defs><g mask="url(#kw)"><g transform="rotate(9 80 100.5)"><path d="M80 100.5 L80 46 M104 46 L42 46" stroke="#FF6A4D" stroke-width="19" stroke-linecap="round" fill="none"/><circle cx="80" cy="18.18" r="14.82" fill="#FF6A4D"/></g></g><g transform="rotate(-9 40 100.5)"><path d="M40 100.5 L40 46 M16 46 L86 46" stroke="#0D7C72" stroke-width="19" stroke-linecap="round" fill="none"/><circle cx="40" cy="18.18" r="14.82" fill="#0D7C72"/></g></g><path transform="translate(4382.2 0)" d="M53 0V-527H206V0ZM130 -588Q86 -588 62.5 -607.0Q39 -626 39 -661Q39 -697 62.5 -715.5Q86 -734 130 -734Q175 -734 198.5 -715.5Q222 -697 222 -661Q222 -626 198.5 -607.0Q175 -588 130 -588Z M441 14Q399 14 364.5 -2.0Q330 -18 309.0 -50.5Q288 -83 288 -133Q288 -179 306.0 -209.0Q324 -239 356.5 -257.0Q389 -275 432.0 -285.5Q475 -296 526 -305Q566 -312 588.5 -317.0Q611 -322 621.0 -331.5Q631 -341 631 -358Q631 -387 610.0 -404.5Q589 -422 550 -422Q524 -422 500.5 -413.0Q477 -404 461.0 -383.5Q445 -363 441 -330L305 -358Q312 -408 334.0 -443.0Q356 -478 390.0 -499.5Q424 -521 466.0 -531.0Q508 -541 554 -541Q632 -541 681.5 -514.0Q731 -487 755.5 -434.0Q780 -381 780 -300V-211Q780 -177 781.0 -141.5Q782 -106 783.5 -70.5Q785 -35 787 0H653Q651 -30 649.0 -64.5Q647 -99 646 -136H632Q622 -94 596.0 -60.0Q570 -26 531.0 -6.0Q492 14 441 14ZM506 -97Q525 -97 544.5 -103.5Q564 -110 582.0 -124.0Q600 -138 613.5 -160.0Q627 -182 632 -211L631 -269L655 -268Q641 -255 619.5 -247.5Q598 -240 573.5 -235.5Q549 -231 525.0 -226.5Q501 -222 481.0 -214.0Q461 -206 449.5 -193.0Q438 -180 438 -157Q438 -129 457.5 -113.0Q477 -97 506 -97Z" fill="#0D7C72"/></svg>
+    <svg class="logo logo-d" xmlns="http://www.w3.org/2000/svg" viewBox="0 -800 5210 860" role="img" aria-label="Konnecttia"><path d="M53 0V-710H203V-323Q235 -342 261.5 -366.0Q288 -390 309.0 -416.5Q330 -443 345.5 -471.0Q361 -499 371 -527H546Q534 -488 511.5 -450.0Q489 -412 456.5 -379.5Q424 -347 381.5 -322.5Q339 -298 287 -286V-273Q353 -284 396.0 -273.0Q439 -262 465.0 -235.5Q491 -209 506.0 -173.0Q521 -137 531 -98L553 0H388L376 -65Q367 -108 355.0 -141.0Q343 -174 318.5 -193.0Q294 -212 247 -212H203V0Z M867 14Q789 14 729.0 -17.0Q669 -48 635.5 -109.5Q602 -171 602 -264Q602 -358 636.5 -419.0Q671 -480 731.0 -510.5Q791 -541 868 -541Q947 -541 1007.0 -510.0Q1067 -479 1100.5 -417.5Q1134 -356 1134 -263Q1134 -168 1099.0 -106.5Q1064 -45 1003.5 -15.5Q943 14 867 14ZM872 -99Q907 -99 931.0 -116.5Q955 -134 967.5 -169.0Q980 -204 980 -254Q980 -308 967.0 -345.0Q954 -382 928.0 -402.0Q902 -422 864 -422Q830 -422 805.5 -404.5Q781 -387 768.5 -352.0Q756 -317 756 -266Q756 -184 786.5 -141.5Q817 -99 872 -99Z M1217 0V-307V-527H1343V-344H1358Q1368 -411 1390.5 -454.5Q1413 -498 1450.0 -519.5Q1487 -541 1540 -541Q1630 -541 1676.0 -479.0Q1722 -417 1722 -288V0H1568V-270Q1568 -343 1547.0 -377.0Q1526 -411 1483 -411Q1446 -411 1421.0 -388.0Q1396 -365 1383.0 -321.0Q1370 -277 1370 -215V0Z M1821 0V-307V-527H1947V-344H1962Q1972 -411 1994.5 -454.5Q2017 -498 2054.0 -519.5Q2091 -541 2144 -541Q2234 -541 2280.0 -479.0Q2326 -417 2326 -288V0H2172V-270Q2172 -343 2151.0 -377.0Q2130 -411 2087 -411Q2050 -411 2025.0 -388.0Q2000 -365 1987.0 -321.0Q1974 -277 1974 -215V0Z M2673 14Q2604 14 2553.5 -5.0Q2503 -24 2469.0 -59.5Q2435 -95 2418.5 -144.0Q2402 -193 2402 -253Q2402 -314 2418.5 -366.0Q2435 -418 2467.5 -457.5Q2500 -497 2549.5 -519.0Q2599 -541 2663 -541Q2726 -541 2774.0 -519.5Q2822 -498 2852.5 -458.0Q2883 -418 2895.5 -362.0Q2908 -306 2901 -236L2500 -232V-315L2801 -319L2761 -275Q2767 -325 2756.0 -357.5Q2745 -390 2721.0 -406.0Q2697 -422 2664 -422Q2627 -422 2601.0 -402.0Q2575 -382 2561.5 -345.5Q2548 -309 2548 -258Q2548 -175 2581.5 -136.5Q2615 -98 2673 -98Q2700 -98 2718.0 -105.0Q2736 -112 2747.5 -124.5Q2759 -137 2765.0 -152.5Q2771 -168 2773 -185L2909 -165Q2905 -129 2890.5 -97.0Q2876 -65 2848.0 -40.0Q2820 -15 2777.0 -0.5Q2734 14 2673 14Z M3237 14Q3168 14 3117.0 -6.0Q3066 -26 3032.5 -63.0Q2999 -100 2982.5 -149.5Q2966 -199 2966 -257Q2966 -317 2982.5 -368.5Q2999 -420 3032.5 -459.0Q3066 -498 3116.0 -519.5Q3166 -541 3233 -541Q3305 -541 3354.0 -515.5Q3403 -490 3429.5 -447.5Q3456 -405 3459 -352L3321 -320Q3320 -354 3308.0 -376.5Q3296 -399 3275.0 -410.5Q3254 -422 3227 -422Q3201 -422 3181.5 -412.0Q3162 -402 3148.0 -381.5Q3134 -361 3127.0 -332.0Q3120 -303 3120 -264Q3120 -211 3133.5 -174.0Q3147 -137 3173.5 -118.5Q3200 -100 3239 -100Q3278 -100 3299.5 -116.5Q3321 -133 3330.0 -159.0Q3339 -185 3339 -211L3476 -190Q3476 -150 3462.0 -113.0Q3448 -76 3418.5 -47.5Q3389 -19 3344.0 -2.5Q3299 14 3237 14Z" fill="#FBF7F1"/><g transform="translate(3494.6 -814.0) scale(7.4)"><defs><mask id="kwn" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#fff"/><g transform="rotate(-9 40 100.5)"><path d="M40 100.5 L40 46 M16 46 L86 46" stroke="#000" stroke-width="25.4" stroke-linecap="round" fill="none"/></g></mask></defs><g mask="url(#kwn)"><g transform="rotate(9 80 100.5)"><path d="M80 100.5 L80 46 M104 46 L42 46" stroke="#FF8A70" stroke-width="19" stroke-linecap="round" fill="none"/><circle cx="80" cy="18.18" r="14.82" fill="#FF8A70"/></g></g><g transform="rotate(-9 40 100.5)"><path d="M40 100.5 L40 46 M16 46 L86 46" stroke="#3CC2B2" stroke-width="19" stroke-linecap="round" fill="none"/><circle cx="40" cy="18.18" r="14.82" fill="#3CC2B2"/></g></g><path transform="translate(4382.2 0)" d="M53 0V-527H206V0ZM130 -588Q86 -588 62.5 -607.0Q39 -626 39 -661Q39 -697 62.5 -715.5Q86 -734 130 -734Q175 -734 198.5 -715.5Q222 -697 222 -661Q222 -626 198.5 -607.0Q175 -588 130 -588Z M441 14Q399 14 364.5 -2.0Q330 -18 309.0 -50.5Q288 -83 288 -133Q288 -179 306.0 -209.0Q324 -239 356.5 -257.0Q389 -275 432.0 -285.5Q475 -296 526 -305Q566 -312 588.5 -317.0Q611 -322 621.0 -331.5Q631 -341 631 -358Q631 -387 610.0 -404.5Q589 -422 550 -422Q524 -422 500.5 -413.0Q477 -404 461.0 -383.5Q445 -363 441 -330L305 -358Q312 -408 334.0 -443.0Q356 -478 390.0 -499.5Q424 -521 466.0 -531.0Q508 -541 554 -541Q632 -541 681.5 -514.0Q731 -487 755.5 -434.0Q780 -381 780 -300V-211Q780 -177 781.0 -141.5Q782 -106 783.5 -70.5Q785 -35 787 0H653Q651 -30 649.0 -64.5Q647 -99 646 -136H632Q622 -94 596.0 -60.0Q570 -26 531.0 -6.0Q492 14 441 14ZM506 -97Q525 -97 544.5 -103.5Q564 -110 582.0 -124.0Q600 -138 613.5 -160.0Q627 -182 632 -211L631 -269L655 -268Q641 -255 619.5 -247.5Q598 -240 573.5 -235.5Q549 -231 525.0 -226.5Q501 -222 481.0 -214.0Q461 -206 449.5 -193.0Q438 -180 438 -157Q438 -129 457.5 -113.0Q477 -97 506 -97Z" fill="#5FD3C4"/></svg>
+    <h1>Estimador de impresión</h1>
+    <p>Marca lo que tiene el cliente y qué quiere. Te dice el método de impresión más simple para Konnecttia y el más barato para el cliente.</p>
+  </header>
+  <div class="grid">
+    <form id="form" onsubmit="return false" autocomplete="off"></form>
+    <div class="side" id="result" tabindex="-1" aria-live="polite"></div>
+  </div>
+  <footer>Plantilla comercial de Konnecttia. Fuente en el repositorio: docs/comercial/herramientas/estimador-impresion.html. Basada en lo que EasyOrder hace hoy: botón Comanda del panel y Chrome en modo kiosco en Windows. Puente de impresión e impresión en la nube no existen todavía. Los precios de equipos no están verificados. El alquiler de impresoras es una idea en estudio, sin tarifa ni contrato.</footer>
+</div>
+<a class="bar" href="#result"><span>RECOMENDACIÓN</span><strong id="barTitle">—</strong><span>VER ↓</span></a>
+
+<script>
+const SECCIONES=[
+ {t:'Cliente',items:[
+  {id:'cliente',text:true,q:'Nombre del cliente',help:'Sale en el resumen que copias.'}]},
+ {t:'Equipos del local',items:[
+  {id:'eq',multi:true,q:'¿Qué equipos tiene el local?',help:'Marca todos los que podrían tener el panel abierto.',o:[['pcwin','Ordenador de escritorio Windows'],['lapwin','Portátil Windows'],['tabwin','Tablet Windows'],['and','Tablet o móvil Android'],['ipad','iPad o iPhone'],['mac','Mac']]}]},
+ {t:'Impresora que ya tiene',items:[
+  {id:'tiene',q:'¿Tiene impresora para comandas?',o:[['si','Sí'],['no','No']]},
+  {id:'tipo',dep:s=>s.tiene==='si',q:'¿Qué tipo es?',o:[['t80','Térmica de tickets (80 mm)'],['t58','Térmica de 58 mm'],['normal','Impresora normal de oficina'],['nose','No sabe']]},
+  {id:'conn',dep:s=>s.tiene==='si',q:'¿Cómo está conectada?',o:[['usb','USB'],['red','Red por cable'],['wifi','WiFi'],['bt','Bluetooth'],['nose','No sabe']]},
+  {id:'cant',dep:s=>s.tiene==='si',q:'¿Cuántas tiene?',o:[['1','1'],['2','2'],['3','3 o más']]}]},
+ {t:'Lo que quiere',items:[
+  {id:'quiere',q:'¿Cuántas impresoras quiere usar para comandas?',o:[['0','Ninguna por ahora'],['1','Una'],['2','Dos (caja con precios + cocina)']]},
+  {id:'modo',dep:s=>necesitaNueva(s),q:'Necesita impresora nueva: ¿la compra o la alquila a Konnecttia?',help:'Konnecttia estudia comprar impresoras y alquilarlas como servicio adicional.',o:[['comprar','La compra el cliente'],['alquilar','La alquila a Konnecttia']]},
+  {id:'auto',q:'¿Quiere que imprima sola al llegar el pedido?',o:[['si','Sí, automático'],['no','No, un toque por pedido']]}]},
+ {t:'Contexto del local',items:[
+  {id:'tpv',q:'¿Tiene un TPV (p. ej. FireSoft) en un equipo Windows que usa esa impresora?',o:[['si','Sí'],['no','No']]},
+  {id:'enc',q:'¿Un equipo puede quedar encendido con el panel abierto durante el servicio?',o:[['si','Sí'],['no','No'],['nose','No sabe']]},
+  {id:'vol',q:'¿Cuántos pedidos al día, más o menos?',o:[['bajo','Menos de 20'],['medio','20 a 60'],['alto','Más de 60']]}]}
+];
+const EJEMPLO={cliente:'',eq:['lapwin','and'],tiene:'si',tipo:'t80',conn:'usb',cant:'1',quiere:'1',auto:'si',tpv:'no',enc:'si',vol:'medio'};
+const s={eq:new Set()};
+const $=id=>document.getElementById(id);
+function necesitaNueva(s){
+  const q=+s.quiere; if(!(q>0)) return false;
+  const t=s.tiene==='si'?(s.cant==='3'?3:(+s.cant||1)):0;
+  return q>t&&(s.tiene==='no'||s.tiene==='si');
+}
+function cargar(d){ // d null = empezar de cero
+  Object.keys(s).forEach(k=>delete s[k]); s.eq=new Set(d?d.eq:[]);
+  if(d) Object.keys(d).forEach(k=>{if(k!=='eq')s[k]=d[k];});
+  $('cliente').value=s.cliente||'';
+  document.querySelectorAll('#form input:not([type=text])').forEach(i=>{
+    i.checked=i.type==='checkbox'?s.eq.has(i.value):s[i.name]===i.value;});
+  actualizar();
+}
+function construir(){
+  const f=$('form'); let h='';
+  SECCIONES.forEach((sec,si)=>{
+    h+=`<section class="card"><h2>${sec.t}</h2>`;
+    sec.items.forEach(it=>{
+      if(it.text){h+=`<div class="q" data-q="${it.id}"><label class="ql" for="${it.id}">${it.q}</label>${it.help?`<p class="help">${it.help}</p>`:''}<input type="text" id="${it.id}" name="${it.id}" placeholder="Ej.: Cafetería Siempre Juntos" maxlength="80"></div>`;return;}
+      h+=`<fieldset class="q" data-q="${it.id}"><legend>${it.q}</legend>${it.help?`<p class="help">${it.help}</p>`:''}<div class="chips">`;
+      it.o.forEach(([v,l])=>{
+        h+=`<label class="chip"><input type="${it.multi?'checkbox':'radio'}" name="${it.id}" value="${v}" id="${it.id}-${v}"><span>${l}</span></label>`;});
+      h+='</div></fieldset>';
+    });
+    if(si===SECCIONES.length-1) h+=`<div class="tools"><button type="button" id="reset">Empezar de cero</button><button type="button" id="ej">Cargar ejemplo</button></div><p class="note">Al abrir se carga un ejemplo. Pulsa «Empezar de cero» para un cliente nuevo.</p>`;
+    h+='</section>';
+  });
+  f.innerHTML=h;
+  f.addEventListener('input',e=>{ if(e.target.id==='cliente'){s.cliente=e.target.value;actualizar();} });
+  f.addEventListener('change',e=>{
+    const i=e.target; if(!i.name||i.type==='text') return;
+    if(i.type==='checkbox'){i.checked?s.eq.add(i.value):s.eq.delete(i.value);} else s[i.name]=i.value;
+    actualizar();
+  });
+  $('reset').onclick=()=>cargar(null);
+  $('ej').onclick=()=>cargar(EJEMPLO);
+}
+function actualizar(){
+  SECCIONES.forEach(sec=>sec.items.forEach(it=>{
+    const el=document.querySelector(`[data-q="${it.id}"]`);
+    if(el) el.hidden=it.dep?!it.dep(s):false;}));
+  const falta=[];
+  if(!s.eq.size) falta.push('equipos del local');
+  if(!s.tiene) falta.push('si tiene impresora');
+  if(s.quiere===undefined) falta.push('cuántas impresoras quiere');
+  if(!s.auto) falta.push('si quiere impresión automática');
+  if(falta.length){
+    $('result').innerHTML=`<article class="ticket"><p class="tk-head">RECOMENDACIÓN</p><h2>Faltan datos</h2><p class="empty">Responde: ${falta.join(', ')}.</p></article>`;
+    $('barTitle').textContent='Faltan datos'; window._resumen=''; return;
+  }
+  pintar(recomendar(s));
+}
+
+/* Catálogo orientativo. Modelos sin verificar en Amazon.es (precio, stock, variante exacta). */
+const MODELOS={
+  rec:'Recomendada (estándar): Epson TM-T20III Ethernet (C31CH51012), 80 mm. USB y red. Evitar la variante USB + serie (C31CH51011).',
+  eco:'Económica: Approx appPOS80AM (USB + LAN) o iggual TP8002. Probar el ancho de impresión en Chrome antes de entregarla.',
+  star:'Preparada para el futuro: Star TSP143IV, variante USB + LAN. Star es la marca de las impresoras con impresión en la nube (CloudPRNT), que EasyOrder aún no tiene.',
+  wifi:'Si no hay cable de red y quiere WiFi: Approx appPOS80WIFI, iggual TP Easy 80 o Star TSP143IV con WiFi.',
+  bt:'Si se usará con tablet o móvil por Bluetooth: Epson TM-m30II (verificar variante con Bluetooth) o Star TSP143IV con Bluetooth.'
+};
+function modelos(conn,soloMovil,alquila){
+  const m=[MODELOS.rec,MODELOS.eco,MODELOS.star];
+  if(conn==='wifi'||conn==='nose') m.push(MODELOS.wifi);
+  if(conn==='bt'||soloMovil) m.push(MODELOS.bt);
+  if(alquila) m.push('Si Konnecttia alquila: comprar un solo modelo (el recomendado) para todos los clientes, así el soporte y los repuestos son siempre los mismos.');
+  return m;
+}
+function pasosConexion(conn,hasP,r,soloTab){
+  const usbTab=soloTab?' En una tablet Windows suele haber un solo puerto (a veces USB-C): puede hacer falta un adaptador o un hub USB.':'';
+  if(!hasP) return ['Conectar la impresora nueva por USB al equipo Windows (lo más simple) e instalar el controlador de Windows del fabricante.'+usbTab];
+  if(conn==='usb') return ['Conectar la impresora por USB al equipo Windows e instalar el controlador.'+usbTab];
+  if(conn==='red'||conn==='wifi'){
+    if(conn==='wifi') r.avisos.push('WiFi: usar red de 2,4 GHz e IP fija. Si da problemas, pasar la impresora a cable de red o USB.');
+    return ['Anotar la IP de la impresora (hoja de autotest) y reservarla en el router.','En Windows: Agregar impresora → puerto TCP/IP con esa IP (puerto 9100) y el controlador del fabricante.'];}
+  if(conn==='bt'){ r.avisos.push('Bluetooth en Windows es la conexión menos fiable. Si falla, usar un cable USB.');
+    return ['Emparejar la impresora por Bluetooth con el equipo Windows e instalar el controlador.'];}
+  r.avisos.push('No se sabe cómo está conectada: mirar la parte trasera (USB o RJ45) y confirmarlo antes de prometer nada.');
+  return ['Confirmar la conexión de la impresora e instalarla en Windows.'];
+}
+function recomendar(s){
+  const has=k=>s.eq.has(k);
+  const nWin=['pcwin','lapwin','tabwin'].filter(has).length;
+  const nDesk=nWin+(has('mac')?1:0);
+  const soloTab=has('tabwin')&&!has('pcwin')&&!has('lapwin');
+  const hasP=s.tiene==='si', tipo=s.tipo||'nose', conn=s.conn||'nose';
+  const tiene=hasP?(s.cant==='3'?3:(+s.cant||1)):0;
+  const quiere=+s.quiere, auto=s.auto==='si', tpv=s.tpv==='si', apagado=s.enc==='no', vol=s.vol;
+  const comprar=Math.max(0,quiere-tiene), avail=nDesk-(tpv?1:0);
+  const alquila=comprar>0&&s.modo==='alquilar', compraCliente=comprar>0&&s.modo==='comprar';
+  const soloMovil=nDesk===0;
+  const r={titulo:'',auto:'',esfuerzo:'',coste:'',estado:'',pitch:'',pasos:[],compras:[],comprasTitulo:'Qué comprar',avisos:[],alts:[]};
+  const construido='Función construida; prueba en un local real pendiente';
+  let plan;
+  if(quiere===0||(!hasP&&nDesk===0&&vol==='bajo')) plan='pantalla';
+  else if(nDesk===0) plan=(!auto&&has('and'))?'rawbt':'anadir';
+  else if(!auto||apagado||avail<1) plan='dialogo';
+  else plan='kiosk';
+
+  const pasosKiosk=()=>[...pasosConexion(conn,hasP,r,soloTab),
+    'Ponerla como impresora predeterminada de Windows.',
+    'Crear un acceso directo de Chrome con --kiosk-printing, abrir el panel e iniciar sesión.',
+    `En Pedidos → Comanda: papel ${tipo==='t58'?'58':'80'} mm, copia Cocina (sin precios) o Cliente (con total), y marcar imprimir al llegar o al aceptar.`,
+    'Imprimir una prueba y hacer un pedido de prueba desde el móvil.',
+    'Dejar el panel abierto durante todo el servicio.'];
+
+  if(plan==='pantalla'){
+    r.titulo='Sin impresora: pantalla y sonido del panel';
+    r.auto='Sin papel'; r.esfuerzo='Bajo'; r.coste='Sin coste'; r.estado='Listo hoy';
+    r.pitch='Para empezar no necesita impresora: cada pedido suena y aparece en el panel. Si más adelante quiere papel, se añade sin cambiar nada del pedido.';
+    r.pasos=['Abrir el panel en el equipo que tenga a mano y dejarlo abierto durante el servicio.','Activar el sonido de pedidos nuevos y los avisos del panel.','Acordar quién mira el panel y acepta los pedidos.'];
+    r.avisos.push('Depende de que alguien mire el panel o escuche el aviso.');
+    r.alts.push('Cuando quiera imprimir, volver a este estimador con la impresora que elija.');
+  } else if(plan==='kiosk'){
+    r.titulo='Equipo Windows con Chrome en modo kiosco (impresión automática)';
+    r.auto='Automática'; r.esfuerzo=(conn==='red'||conn==='wifi')?'Bajo a medio':'Bajo'; r.estado=construido;
+    r.pitch='La comanda sale sola al llegar el pedido, con un equipo Windows y Chrome. No hace falta instalar nada raro.';
+    r.pasos=pasosKiosk();
+    r.avisos.push('Con el panel cerrado o el equipo apagado no se imprime.');
+  } else if(plan==='dialogo'){
+    r.titulo='Botón Comanda del panel con el cuadro de impresión (un toque por pedido)';
+    r.auto='Manual (1 toque)'; r.esfuerzo='Bajo'; r.estado=construido;
+    r.pitch='Cada pedido se imprime con un toque en el botón Comanda. Sin configuración especial en el equipo.';
+    r.pasos=[...pasosConexion(conn,hasP,r,soloTab),
+      'En el panel: Pedidos → Comanda → elegir papel y copia.',
+      'Al sacar cada pedido, pulsar Imprimir y elegir la impresora en el cuadro. No hace falta cambiar la predeterminada.',
+      'Hacer una prueba con un pedido de prueba.'];
+    if(tpv&&avail<1) r.avisos.push('El único equipo Windows es el del TPV: no cambiar su impresora predeterminada ni activar la impresión automática (la comanda saldría por la impresora del TPV o duplicada).');
+    if(apagado) r.avisos.push('Si ningún equipo queda encendido con el panel abierto, no hay impresión automática.');
+    if(auto&&(apagado||avail<1)) r.alts.push('Para impresión automática: añadir un equipo Windows que quede encendido con el panel abierto.');
+  } else if(plan==='rawbt'){
+    r.titulo='Tablet Android con RawBT (manual y sin probar)';
+    r.auto='Manual (1 toque)'; r.esfuerzo='Medio'; r.estado='Sin probar con la tablet del cliente';
+    r.pitch='La tablet puede imprimir con una app intermedia (RawBT), con un toque por pedido. No es automático.';
+    r.pasos=['Instalar RawBT en la tablet (Play Store).','Conectar la impresora (USB con adaptador OTG, Bluetooth o red) y añadirla en RawBT.','Probar cómo llega la comanda desde el panel a RawBT con un pedido de prueba.','Confirmar con el cliente que acepta un toque por pedido.'];
+    r.alts.push('Más fiable: añadir un equipo Windows y usar el modo automático.');
+    r.alts.push('Futuro (post-MVP, sin construir): puente de impresión o impresión en la nube.');
+  } else {
+    r.titulo='Añadir un equipo Windows sencillo junto a la impresora';
+    r.auto='Automática (con el equipo añadido)'; r.esfuerzo='Bajo'; r.estado=construido;
+    r.pitch='Su tablet o móvil sirve para ver los pedidos pero no imprime solo. Con un equipo Windows sencillo junto a la impresora, la comanda sale automáticamente.';
+    r.compras.push('Portátil usado, mini PC o tablet con Windows 10/11 y Chrome: el más barato que funcione (precio sin verificar).');
+    r.pasos=['Dejar el equipo Windows junto a la impresora, siempre encendido durante el servicio.',...pasosKiosk()];
+    if(has('ipad')) r.avisos.push('iPad e iPhone no pueden imprimir en estas impresoras (solo AirPrint si el modelo lo soporta).');
+    if(has('and')) r.alts.push('Android: RawBT, manual y sin probar.');
+    r.alts.push('Futuro (post-MVP, sin construir): puente de impresión o impresión en la nube. Decidirlo antes de comprar impresoras en lote.');
+  }
+
+  if(plan!=='pantalla'){
+    if(comprar>0){
+      if(alquila) r.comprasTitulo='Qué compra Konnecttia (y alquila)';
+      r.compras.push(...modelos(conn,soloMovil,alquila));
+      if(s.modo===undefined) r.avisos.push('Falta decidir si el cliente compra la impresora o la alquila a Konnecttia.');
+    }
+    r.compras.push('2 rollos de papel térmico de 80 mm de repuesto'+(comprar>0?' y un cable USB si no viene incluido.':'.'));
+    if(alquila){
+      r.pasos.unshift('Konnecttia compra la impresora y la entrega ya instalada y probada, o la configura en remoto.');
+      r.avisos.push('El alquiler es un servicio en estudio: no hay tarifa, fianza ni contrato definidos. Decide el promotor antes de ofrecerlo al cliente.');
+      r.avisos.push('Falta definir quién repone papel, qué pasa si se avería y cómo se recoge si el cliente se da de baja.');
+    }
+    if(hasP&&tipo==='normal') r.avisos.push('Impresora normal: imprime en hoja grande. Para cocina conviene una térmica de tickets.');
+    if(hasP&&(tipo==='nose'||(s.tipo===undefined))) r.avisos.push('Confirmar el tipo de impresora (térmica, 80 o 58 mm) antes de prometer.');
+    if(hasP&&s.conn===undefined) r.avisos.push('Falta saber cómo está conectada la impresora.');
+    if(nDesk>0&&!nWin&&has('mac')) r.avisos.push('Solo hay Mac: Chrome en modo kiosco debería funcionar igual, pero no está probado.');
+    if(tpv&&plan==='kiosk') r.avisos.push('El TPV también imprime: el panel debe ir en otro equipo y no se cambia la impresora predeterminada del TPV. Revisar que la cocina no reciba la comanda duplicada.');
+    if((plan==='dialogo'||plan==='rawbt')&&vol==='alto') r.avisos.push('Con más de 60 pedidos al día, un toque por pedido se hace pesado. Mejor impresión automática.');
+    if(!hasP) r.alts.push('Empezar sin impresora (pantalla y sonido) y añadirla después.');
+  }
+  if(quiere===2){
+    if(plan==='kiosk'&&avail>=2){
+      r.pasos.push('Segundo equipo: repetir con la impresora de caja, copia Cliente (con total) y «al aceptar».');
+      r.pitch+=' Dos impresoras: un equipo para cocina (sin precios) y otro para caja (con precios).';
+    } else if(plan==='anadir'){
+      r.avisos.push('Para dos impresoras hacen falta dos equipos Windows, cada uno con su impresora, copia Cocina en uno y Cliente en el otro.');
+    } else if(plan!=='pantalla'){
+      r.avisos.push('Un solo equipo no puede mandar cada copia a una impresora distinta en modo automático.');
+      if(plan==='dialogo') r.avisos.push('En modo manual sí: eliges la impresora en el cuadro según la copia que saques.');
+      r.alts.push('Segundo equipo Windows con la impresora de caja (copia Cliente).');
+      r.alts.push('Comanda solo en cocina y usar el ticket del TPV en caja.');
+      r.alts.push('Futuro (post-MVP, sin construir): puente de impresión con destinos cocina y caja.');
+    }
+  }
+  const n=comprar>1?`${comprar} impresoras`:'1 impresora';
+  r.coste= plan==='pantalla'?'Sin coste'
+    : plan==='anadir'?('Equipo Windows sencillo'+(comprar?(alquila?` + alquiler de ${n} (cuota por definir)`:` + ${n}`):''))
+    : alquila?`Alquiler de ${n} a Konnecttia (cuota por definir)`
+    : comprar>0?`Compra de ${n}`:'Sin coste de equipo (solo papel)';
+  return r;
+}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function pintar(r){
+  const cli=(s.cliente||'').trim();
+  const lista=(tag,arr,cls)=>arr.length?`<${tag} ${cls?`class="${cls}"`:''}>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>`:'';
+  let h=`<article class="ticket"><p class="tk-head">RECOMENDACIÓN${cli?' · '+esc(cli.toUpperCase()):''}</p><h2>${esc(r.titulo)}</h2>
+  <ul class="tags"><li><small>Impresión</small>${esc(r.auto)}</li><li><small>Esfuerzo Konnecttia</small>${esc(r.esfuerzo)}</li><li><small>Coste cliente</small>${esc(r.coste)}</li><li><small>Estado</small>${esc(r.estado)}</li></ul>
+  <p class="pitch"><strong>Qué decirle al cliente:</strong> ${esc(r.pitch)}</p>`;
+  if(r.pasos.length) h+=`<h3>Pasos</h3>${lista('ol',r.pasos)}`;
+  if(r.compras.length) h+=`<h3>${esc(r.comprasTitulo)}</h3>${lista('ul',r.compras,'l')}`;
+  if(r.avisos.length) h+=`<div class="warnbox"><h3>Ojo con</h3>${lista('ul',r.avisos)}</div>`;
+  if(r.alts.length) h+=`<h3>Alternativas</h3>${lista('ul',r.alts,'l')}`;
+  h+=`<div class="tools"><button type="button" class="primary" id="copiar">Copiar resumen</button></div><div id="fallback" hidden><textarea id="txt" readonly></textarea></div></article>`;
+  $('result').innerHTML=h; $('barTitle').textContent=(cli?cli+': ':'')+r.titulo;
+  const sec=(t,a)=>a.length?`\n${t}\n`+a.map((x,i)=>(t==='PASOS'?`${i+1}. `:'- ')+x).join('\n')+'\n':'';
+  window._resumen=`ESTIMADOR DE IMPRESIÓN${cli?' · '+cli:''}\n${r.titulo}\nImpresión: ${r.auto} | Esfuerzo Konnecttia: ${r.esfuerzo} | Coste cliente: ${r.coste} | Estado: ${r.estado}\nQué decirle: ${r.pitch}\n`+sec('PASOS',r.pasos)+sec(r.comprasTitulo.toUpperCase(),r.compras)+sec('OJO CON',r.avisos)+sec('ALTERNATIVAS',r.alts);
+  $('copiar').onclick=async()=>{
+    const b=$('copiar');
+    try{await navigator.clipboard.writeText(window._resumen);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar resumen',1800);}
+    catch(e){const t=$('txt');$('fallback').hidden=false;t.value=window._resumen;t.focus();t.select();}
+  };
+}
+construir(); cargar(EJEMPLO);
+</script>

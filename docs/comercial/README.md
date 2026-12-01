@@ -11,5 +11,6 @@ documentación» (ver `AGENTS.md`).
 | [Coste de un restaurante nuevo](coste-restaurante-nuevo.md)        | Coste mensual por servicio con 100 a 1.000 pedidos y horas de alta    | https://claude.ai/artifact/TbSGhMAuvZHeGW4jGJA3MX |
 | [Prueba de impresión de comanda](prueba-impresion-comanda.md)      | Visita a Siempre Juntos: probar la impresora de cocina                | https://claude.ai/artifact/UJJ9SvA2XD2RyvmcH9uvPA |
 | [Escenarios de prueba](escenarios-de-prueba.md)                    | Guiones por rol para probar y enseñar EasyOrder (pieza W)             | Solo en el repositorio, de momento                |
+| [Estimador de impresión](herramientas/README.md) | Herramienta para elegir cómo imprimir las comandas de un cliente (compra o alquiler de impresora) | Solo en el repositorio (`herramientas/estimador-impresion.html`) |
 
 Última actualización: 16 de noviembre de 2026: plan al día hasta el PR #151. El inventario de la guía añade, en pruebas: avisos de estado por WhatsApp (antes «próximamente»), derivaciones a una persona, ajustes del agente, carritos y pagos pendientes, seguimiento con tiempos y reseña, y soporte con registro; amplía el agente con IA. El checklist añade el correo de derivaciones y los estados a avisar por WhatsApp.
