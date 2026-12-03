@@ -148,7 +148,7 @@ export function InternalShell({ children }: { readonly children: ReactNode }) {
   const onTemplates = pathname === "/interno/plantillas";
   const onAgent = pathname === "/interno/agente";
   const onTeam = pathname === "/interno/equipo";
-  const onGuides = pathname === "/interno/guias";
+  const onGuides = pathname === "/interno/guias" || pathname.startsWith("/interno/guias/");
   return (
     <PlatformContext.Provider value={value}>
       <div className="k-internal">
