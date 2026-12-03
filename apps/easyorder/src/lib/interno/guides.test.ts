@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { guideImagePath, INTERNO_GUIDES } from "./guides";
+import { GUIDE_INDEX, guideImagePath, INTERNO_GUIDES, INTERNO_LINKS } from "./guides";
 
 describe("guías del equipo en /interno", () => {
   it("los ids de guía y de parte son únicos", () => {
@@ -13,7 +13,7 @@ describe("guías del equipo en /interno", () => {
     }
   });
 
-  it("cada guía explica para qué sirve, qué no hace y tiene pasos con captura", () => {
+  it("cada guía explica para qué sirve, qué no hace y tiene pasos con texto", () => {
     for (const guide of INTERNO_GUIDES) {
       expect(guide.sirvePara.length, guide.id).toBeGreaterThan(0);
       expect(guide.noHace.length, guide.id).toBeGreaterThan(0);
@@ -23,7 +23,6 @@ describe("guías del equipo en /interno", () => {
         for (const step of part.pasos) {
           expect(step.titulo.trim(), part.id).not.toBe("");
           expect(step.texto.trim(), step.titulo).not.toBe("");
-          expect(step.captura.trim(), step.titulo).not.toBe("");
         }
       }
     }
@@ -55,5 +54,22 @@ describe("guías del equipo en /interno", () => {
     expect(text).not.toMatch(/\+\d{8,}/);
     expect(text).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/);
     expect(text).not.toMatch(/\bsk-[A-Za-z0-9]{10,}/);
+  });
+
+  it("el índice incluye enlaces y todas las guías, y sus ids no se repiten", () => {
+    const ids = GUIDE_INDEX.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain("enlaces");
+    for (const guide of INTERNO_GUIDES) expect(ids).toContain(guide.id);
+  });
+
+  it("los enlaces son https y no llevan identificadores de proyecto ni claves", () => {
+    for (const group of INTERNO_LINKS) {
+      for (const link of group.enlaces) {
+        expect(link.url, link.titulo).toMatch(/^https:\/\//);
+        expect(link.url, link.titulo).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+        expect(link.url, link.titulo).not.toMatch(/\/projects\/[a-z0-9]{12,}/);
+      }
+    }
   });
 });

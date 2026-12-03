@@ -81,3 +81,11 @@
   background: rgb(180 83 9 / 8%);
   border-radius: var(--r-sm);
 }
+
+.k-guide-index {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
