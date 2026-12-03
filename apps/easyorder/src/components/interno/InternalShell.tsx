@@ -148,6 +148,7 @@ export function InternalShell({ children }: { readonly children: ReactNode }) {
   const onTemplates = pathname === "/interno/plantillas";
   const onAgent = pathname === "/interno/agente";
   const onTeam = pathname === "/interno/equipo";
+  const onGuides = pathname === "/interno/guias";
   return (
     <PlatformContext.Provider value={value}>
       <div className="k-internal">
@@ -191,6 +192,13 @@ export function InternalShell({ children }: { readonly children: ReactNode }) {
               aria-current={onTeam ? "page" : undefined}
             >
               Equipo
+            </Link>
+            <Link
+              href="/interno/guias"
+              className={`k-internal-link${onGuides ? " is-current" : ""}`}
+              aria-current={onGuides ? "page" : undefined}
+            >
+              Guías
             </Link>
             <Link
               href="/interno/alta"

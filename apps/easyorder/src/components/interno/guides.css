@@ -1,0 +1,83 @@
+/* Manual del equipo en /interno: guías paso a paso. */
+.k-guides {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.k-guide-meta {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.k-guide-cols {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .k-guide-cols {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.k-guide-part {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.k-guide-steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.k-guide-step {
+  display: grid;
+  gap: 8px;
+  counter-increment: paso;
+}
+
+.k-guide-step h4 {
+  margin: 0;
+}
+
+.k-guide-step h4::before {
+  content: counter(paso) ". ";
+  color: var(--muted);
+}
+
+.k-guide-shot {
+  margin: 0;
+}
+
+.k-guide-shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+.k-guide-missing {
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.k-guide-warn {
+  padding: 8px 12px;
+  border-left: 4px solid var(--warn, #b45309);
+  background: rgb(180 83 9 / 8%);
+  border-radius: var(--r-sm);
+}
