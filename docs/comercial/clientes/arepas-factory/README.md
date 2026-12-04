@@ -5,6 +5,7 @@ Presentación comercial para la reunión con el cliente (16 de noviembre de 2026
 - Presentación publicada: https://claude.ai/artifact/CqERNQXecGTFa8WxHTwVz2 (privada; compartir desde su menú).
 - Fuente: `presentacion/`.
 - Datos: `packages/db/seeds/arepas-factory.sql` y `arepas-factory-carta.sql`.
+- Escenario de impresión (fotos del local y datos de las impresoras): `escenario-impresion/`.
 
 ## Pendiente de confirmar con el cliente
 
