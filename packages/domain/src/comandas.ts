@@ -203,7 +203,6 @@ export function checkVoidLine(input: {
 }
 
 export const DIGITAL_LABEL = "PEDIDO DIGITAL";
-export const NOT_AN_INVOICE_LEGEND =
-  "No es factura; el ticket fiscal lo emite el establecimiento";
+export const NOT_AN_INVOICE_LEGEND = "No es factura; el ticket fiscal lo emite el establecimiento";
 export const COPY_LABEL = "COPIA";
 export const VOID_LABEL = "ANULACIÓN";

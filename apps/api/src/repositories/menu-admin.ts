@@ -15,6 +15,8 @@ export type AdminCategory = {
   readonly nombre: string;
   readonly activa: boolean;
   readonly orden: number;
+  /** Puesto de preparación: barra o cocina (0052). */
+  readonly destino: string;
 };
 
 export type AdminVariant = {
@@ -65,8 +67,8 @@ export async function loadAdminMenu(
 ): Promise<AdminMenu> {
   const branches = [...visibleBranchIds];
   const [categories, items, variants, extras, links, unavailable] = await Promise.all([
-    sql<{ id: number; nombre: string; activa: boolean; orden: number }[]>`
-      SELECT menu_category_id AS id, name AS nombre, is_active AS activa, sort_order AS orden
+    sql<{ id: number; nombre: string; activa: boolean; orden: number; destino: string }[]>`
+      SELECT menu_category_id AS id, name AS nombre, is_active AS activa, sort_order AS orden, destino
       FROM   public.menu_category
       WHERE  restaurante_id = ${restauranteId}
       ORDER  BY sort_order, menu_category_id

@@ -27,9 +27,9 @@
 --                 public.fn_check_comanda_tenant();
 --   ALTER TABLE public.menu_category DROP COLUMN destino;
 --   DELETE FROM public.restaurante_config
---    WHERE config_key IN ('modo_operacion', 'impresion_relevo_segundos');
+--    WHERE config_key IN ('modo_operacion', 'impresion_relevo_segundos', 'impresion_automatica_momento');
 --   DELETE FROM public.config_clave
---    WHERE clave IN ('modo_operacion', 'impresion_relevo_segundos');
+--    WHERE clave IN ('modo_operacion', 'impresion_relevo_segundos', 'impresion_automatica_momento');
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
@@ -47,7 +47,8 @@ COMMENT ON COLUMN public.menu_category.destino IS
 -- ---------------------------------------------------------------------------
 INSERT INTO public.config_clave (clave, descripcion, tipo, unidad, ejemplo, usado_por) VALUES
   ('modo_operacion', 'Cómo convive EasyOrder con el TPV del local: independiente (único sistema: rondas y cierre de caja completos) o convive_tpv (el TPV factura y cobra; EasyOrder solo imprime y concilia los pedidos digitales). Sin valor: independiente.', 'texto', NULL, 'convive_tpv', '{panel-easyorder,api-konnecttia}'),
-  ('impresion_relevo_segundos', 'Segundos sin señal del equipo que imprime a partir de los cuales otro equipo en espera toma el relevo de esa impresora. Sin valor: 30.', 'entero', 'segundos', '30', '{api-konnecttia}');
+  ('impresion_relevo_segundos', 'Segundos sin señal del equipo que imprime a partir de los cuales otro equipo en espera toma el relevo de esa impresora. Sin valor: 30.', 'entero', 'segundos', '30', '{api-konnecttia}'),
+  ('impresion_automatica_momento', 'Cuándo se imprime sola la comanda de un pedido que no toma el personal: llegar (al entrar) o aceptar (al pulsar Aceptar pedido). Nunca las dos. Sin valor: no se imprime sola.', 'texto', NULL, 'aceptar', '{panel-easyorder,api-konnecttia}');
 
 -- ---------------------------------------------------------------------------
 -- Impresoras (puestos de impresión) por local
@@ -92,9 +93,13 @@ CREATE TABLE public.pedido_comanda (
   enviado_por     text NOT NULL,
   estado          text NOT NULL DEFAULT 'enviada' CHECK (estado IN ('enviada', 'servida')),
   servida_at      timestamptz NULL,
+  -- Reenviar la misma ronda (red lenta, doble toque) devuelve la original, no crea otra.
+  idempotency_key text NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (pedido_id, ronda)
 );
+CREATE UNIQUE INDEX ux_pedido_comanda_idempotencia
+  ON public.pedido_comanda (restaurante_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE INDEX ix_pedido_comanda_restaurante ON public.pedido_comanda (restaurante_id, created_at DESC);
 
 CREATE TABLE public.pedido_linea (
@@ -129,11 +134,13 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'El pedido % es de otro restaurante', NEW.pedido_id;
   END IF;
-  IF TG_TABLE_NAME = 'pedido_linea' AND NOT EXISTS (
-    SELECT 1 FROM public.pedido_comanda c
-    WHERE  c.id = NEW.comanda_id AND c.pedido_id = NEW.pedido_id AND c.restaurante_id = NEW.restaurante_id
-  ) THEN
-    RAISE EXCEPTION 'La comanda % no pertenece al pedido %', NEW.comanda_id, NEW.pedido_id;
+  IF TG_TABLE_NAME = 'pedido_linea' THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.pedido_comanda c
+      WHERE  c.id = NEW.comanda_id AND c.pedido_id = NEW.pedido_id AND c.restaurante_id = NEW.restaurante_id
+    ) THEN
+      RAISE EXCEPTION 'La comanda % no pertenece al pedido %', NEW.comanda_id, NEW.pedido_id;
+    END IF;
   END IF;
   RETURN NEW;
 END;

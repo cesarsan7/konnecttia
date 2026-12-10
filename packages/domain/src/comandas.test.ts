@@ -140,9 +140,9 @@ describe("equipo que imprime (titular y relevo)", () => {
   const seconds = (s: number) => new Date(now.getTime() - s * 1000);
 
   it("sin titular o sin señal reciente la impresora está libre", () => {
-    expect(holderIsAlive({ equipoId: null, latidoAt: null }, now, DEFAULT_PRINT_RELAY_SECONDS)).toBe(
-      false,
-    );
+    expect(
+      holderIsAlive({ equipoId: null, latidoAt: null }, now, DEFAULT_PRINT_RELAY_SECONDS),
+    ).toBe(false);
     expect(
       holderIsAlive({ equipoId: "a", latidoAt: seconds(60) }, now, DEFAULT_PRINT_RELAY_SECONDS),
     ).toBe(false);
