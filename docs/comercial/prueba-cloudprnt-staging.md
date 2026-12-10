@@ -8,7 +8,7 @@ cliente (HioPOS SOL801) **no** se usan.
 
 1. Ajustes → Impresoras → **Añadir impresora** → Conexión «Impresora Star con CloudPRNT», destino Cocina.
 2. Copia la **URL** que aparece (solo se muestra una vez).
-3. En la impresora (página web de configuración, «CloudPRNT»): activa CloudPRNT y pega la URL en *Server URL*.
+3. En la impresora (página web de configuración, «CloudPRNT»): activa CloudPRNT y pega la URL en _Server URL_.
 4. Espera unos segundos. Esperado: la impresora aparece **Conectada** y «Detectada: <su MAC>».
 5. Mesas → envía una ronda con un producto de cocina. Esperado: sale **un** ticket «COCINA» con la ronda.
 6. Recarga el panel y reinicia la impresora. Esperado: no se reimprime nada.
