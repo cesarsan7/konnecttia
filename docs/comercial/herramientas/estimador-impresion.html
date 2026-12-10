@@ -122,7 +122,7 @@ function necesitaNueva(s){
   return q>t&&(s.tiene==='no'||s.tiene==='si');
 }
 function cargar(d){ // d null = empezar de cero
-  Object.keys(s).forEach(k=>delete s[k]); s.eq=new Set(d?d.eq:[]);
+  for(const k of Object.keys(s)) delete s[k]; s.eq=new Set(d?d.eq:[]);
   if(d) Object.keys(d).forEach(k=>{if(k!=='eq')s[k]=d[k];});
   $('cliente').value=s.cliente||'';
   document.querySelectorAll('#form input:not([type=text])').forEach(i=>{
@@ -154,9 +154,10 @@ function construir(){
   $('ej').onclick=()=>cargar(EJEMPLO);
 }
 function actualizar(){
-  SECCIONES.forEach(sec=>sec.items.forEach(it=>{
+  for(const sec of SECCIONES) for(const it of sec.items){
     const el=document.querySelector(`[data-q="${it.id}"]`);
-    if(el) el.hidden=it.dep?!it.dep(s):false;}));
+    if(el) el.hidden=it.dep?!it.dep(s):false;
+  }
   const falta=[];
   if(!s.eq.size) falta.push('equipos del local');
   if(!s.tiene) falta.push('si tiene impresora');
