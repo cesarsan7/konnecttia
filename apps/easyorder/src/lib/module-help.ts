@@ -148,9 +148,17 @@ export const MODULE_HELP = {
         "Un bar sin TPV: el mesero toma la primera ronda de bebidas y, media hora después, la de comida, sobre la misma cuenta.",
     },
     {
+      campo: "Mesa con EasyOrder (aun con TPV)",
+      para: "Que el mesero tome la mesa en EasyOrder y la comanda salga en cocina y barra, aunque la cuenta se cobre en el TPV.",
+      como: "En modo «Convive con mi TPV» marca «Tomar los pedidos de mesa con EasyOrder». El mesero pide por rondas como siempre; cada pedido sale impreso y aparece en «Pasado al TPV» para teclearlo allí. EasyOrder no cobra esa cuenta.",
+      ejemplo:
+        "En Arepas Factory el mesero pide en la tablet, la comanda sale en cocina y, al llevar la cuenta, alguien la teclea en el TPV y la marca como pasada.",
+      cuidado: "No se vuelve a imprimir en el TPV: cada pedido se imprime en un solo sistema.",
+    },
+    {
       campo: "Convive con mi TPV",
       para: "Locales que ya facturan y cobran con su TPV y solo quieren recibir aquí los pedidos digitales (web, QR, WhatsApp).",
-      como: "EasyOrder imprime solo los pedidos digitales, con el rótulo «PEDIDO DIGITAL», su origen y el código E-xxxx. Los pedidos manuales y las rondas de mesero se desactivan: esos se toman en el TPV. Cada pedido digital se marca «Pasado al TPV» cuando alguien lo teclea allí.",
+      como: "EasyOrder imprime solo los pedidos digitales, con el rótulo «PEDIDO DIGITAL», su origen y el código E-xxxx. Los pedidos de teléfono y mostrador se desactivan: esos se toman en el TPV. La mesa también, salvo que actives «Tomar los pedidos de mesa con EasyOrder». Cada pedido digital se marca «Pasado al TPV» cuando alguien lo teclea allí.",
       ejemplo:
         "Arepas Factory sigue con su TPV: un pedido de la web sale en la impresora de cocina de EasyOrder y, al teclearlo en el TPV, se marca como pasado.",
       cuidado:
@@ -189,6 +197,14 @@ export const MODULE_HELP = {
     },
   ],
   rondas: [
+    {
+      campo: "Se cobra al final",
+      para: "Tomar el pedido de la mesa sin pedir el método de pago: la gente pide y paga al terminar.",
+      como: "En un pedido de mesa, «Se cobra al final» viene marcado. Al cobrar, EasyOrder pregunta con qué paga (efectivo, tarjeta, Bizum o transferencia) y ahí se registra el cobro. Hasta entonces la cuenta figura «por cobrar» y no se puede entregar. Si lo prefieres, puedes elegir el método al pedir.",
+      ejemplo:
+        "Una mesa pide dos rondas y, al final, paga con tarjeta: el mesero pulsa «Confirmar cobro», elige Tarjeta y el cobro entra en la caja como tarjeta.",
+      cuidado: "Con «Convive con mi TPV» no hay cobro en EasyOrder: la cuenta se cobra en el TPV.",
+    },
     {
       campo: "Enviar a cocina",
       para: "Mandar lo que el cliente ha pedido ahora, sin esperar a cerrar la cuenta.",

@@ -35,7 +35,7 @@ header h1{font-family:var(--display);font-size:1.7rem;line-height:1.15;margin:0 
 header p{margin:0;color:var(--muted);max-width:60ch}
 .grid{display:grid;gap:16px;margin-top:18px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
-  .side{position:sticky;top:16px}.bar{display:none!important}body{padding-bottom:32px}}
+  .side{position:sticky;top:16px}.bar{display:none}body{padding-bottom:32px}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
 .card h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);margin:0 0 12px;font-weight:700}
 .q{margin:0 0 16px}.q:last-child{margin-bottom:0}
@@ -74,8 +74,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bar span{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em}
 textarea{width:100%;min-height:150px;font:inherit;font-size:.85rem;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:8px}
 footer{margin-top:6px;color:var(--muted);font-size:.82rem;max-width:70ch}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none}}
 </style>
 
 <div class="wrap">
@@ -187,8 +187,8 @@ function modelos(conn,soloMovil,alquila){
 }
 function pasosConexion(conn,hasP,r,soloTab){
   const usbTab=soloTab?' En una tablet Windows suele haber un solo puerto (a veces USB-C): puede hacer falta un adaptador o un hub USB.':'';
-  if(!hasP) return ['Conectar la impresora nueva por USB al equipo Windows (lo más simple) e instalar el controlador de Windows del fabricante.'+usbTab];
-  if(conn==='usb') return ['Conectar la impresora por USB al equipo Windows e instalar el controlador.'+usbTab];
+  if(!hasP) return [`Conectar la impresora nueva por USB al equipo Windows (lo más simple) e instalar el controlador de Windows del fabricante.${usbTab}`];
+  if(conn==='usb') return [`Conectar la impresora por USB al equipo Windows e instalar el controlador.${usbTab}`];
   if(conn==='red'||conn==='wifi'){
     if(conn==='wifi') r.avisos.push('WiFi: usar red de 2,4 GHz e IP fija. Si da problemas, pasar la impresora a cable de red o USB.');
     return ['Anotar la IP de la impresora (hoja de autotest) y reservarla en el router.','En Windows: Agregar impresora → puerto TCP/IP con esa IP (puerto 9100) y el controlador del fabricante.'];}
@@ -206,7 +206,7 @@ function recomendar(s){
   const tiene=hasP?(s.cant==='3'?3:(+s.cant||1)):0;
   const quiere=+s.quiere, auto=s.auto==='si', tpv=s.tpv==='si', apagado=s.enc==='no', vol=s.vol;
   const comprar=Math.max(0,quiere-tiene), avail=nDesk-(tpv?1:0);
-  const alquila=comprar>0&&s.modo==='alquilar', compraCliente=comprar>0&&s.modo==='comprar';
+  const alquila=comprar>0&&s.modo==='alquilar', _compraCliente=comprar>0&&s.modo==='comprar';
   const soloMovil=nDesk===0;
   const r={titulo:'',auto:'',esfuerzo:'',coste:'',estado:'',pitch:'',pasos:[],compras:[],comprasTitulo:'Qué comprar',avisos:[],alts:[]};
   const construido='Función construida; prueba en un local real pendiente';
@@ -271,7 +271,7 @@ function recomendar(s){
       r.compras.push(...modelos(conn,soloMovil,alquila));
       if(s.modo===undefined) r.avisos.push('Falta decidir si el cliente compra la impresora o la alquila a Konnecttia.');
     }
-    r.compras.push('2 rollos de papel térmico de 80 mm de repuesto'+(comprar>0?' y un cable USB si no viene incluido.':'.'));
+    r.compras.push(`2 rollos de papel térmico de 80 mm de repuesto${comprar>0?' y un cable USB si no viene incluido.':'.'}`);
     if(alquila){
       r.pasos.unshift('Konnecttia compra la impresora y la entrega ya instalada y probada, o la configura en remoto.');
       r.avisos.push('El alquiler es un servicio en estudio: no hay tarifa, fianza ni contrato definidos. Decide el promotor antes de ofrecerlo al cliente.');
@@ -301,7 +301,7 @@ function recomendar(s){
   }
   const n=comprar>1?`${comprar} impresoras`:'1 impresora';
   r.coste= plan==='pantalla'?'Sin coste'
-    : plan==='anadir'?('Equipo Windows sencillo'+(comprar?(alquila?` + alquiler de ${n} (cuota por definir)`:` + ${n}`):''))
+    : plan==='anadir'?(`Equipo Windows sencillo${comprar?(alquila?` + alquiler de ${n} (cuota por definir)`:` + ${n}`):''}`)
     : alquila?`Alquiler de ${n} a Konnecttia (cuota por definir)`
     : comprar>0?`Compra de ${n}`:'Sin coste de equipo (solo papel)';
   return r;
@@ -310,7 +310,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function pintar(r){
   const cli=(s.cliente||'').trim();
   const lista=(tag,arr,cls)=>arr.length?`<${tag} ${cls?`class="${cls}"`:''}>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>`:'';
-  let h=`<article class="ticket"><p class="tk-head">RECOMENDACIÓN${cli?' · '+esc(cli.toUpperCase()):''}</p><h2>${esc(r.titulo)}</h2>
+  let h=`<article class="ticket"><p class="tk-head">RECOMENDACIÓN${cli?` · ${esc(cli.toUpperCase())}`:''}</p><h2>${esc(r.titulo)}</h2>
   <ul class="tags"><li><small>Impresión</small>${esc(r.auto)}</li><li><small>Esfuerzo Konnecttia</small>${esc(r.esfuerzo)}</li><li><small>Coste cliente</small>${esc(r.coste)}</li><li><small>Estado</small>${esc(r.estado)}</li></ul>
   <p class="pitch"><strong>Qué decirle al cliente:</strong> ${esc(r.pitch)}</p>`;
   if(r.pasos.length) h+=`<h3>Pasos</h3>${lista('ol',r.pasos)}`;
@@ -318,9 +318,9 @@ function pintar(r){
   if(r.avisos.length) h+=`<div class="warnbox"><h3>Ojo con</h3>${lista('ul',r.avisos)}</div>`;
   if(r.alts.length) h+=`<h3>Alternativas</h3>${lista('ul',r.alts,'l')}`;
   h+=`<div class="tools"><button type="button" class="primary" id="copiar">Copiar resumen</button></div><div id="fallback" hidden><textarea id="txt" readonly></textarea></div></article>`;
-  $('result').innerHTML=h; $('barTitle').textContent=(cli?cli+': ':'')+r.titulo;
-  const sec=(t,a)=>a.length?`\n${t}\n`+a.map((x,i)=>(t==='PASOS'?`${i+1}. `:'- ')+x).join('\n')+'\n':'';
-  window._resumen=`ESTIMADOR DE IMPRESIÓN${cli?' · '+cli:''}\n${r.titulo}\nImpresión: ${r.auto} | Esfuerzo Konnecttia: ${r.esfuerzo} | Coste cliente: ${r.coste} | Estado: ${r.estado}\nQué decirle: ${r.pitch}\n`+sec('PASOS',r.pasos)+sec(r.comprasTitulo.toUpperCase(),r.compras)+sec('OJO CON',r.avisos)+sec('ALTERNATIVAS',r.alts);
+  $('result').innerHTML=h; $('barTitle').textContent=(cli?`${cli}: `:'')+r.titulo;
+  const sec=(t,a)=>a.length?`\n${t}\n${a.map((x,i)=>(t==='PASOS'?`${i+1}. `:'- ')+x).join('\n')}\n`:'';
+  window._resumen=`ESTIMADOR DE IMPRESIÓN${cli?` · ${cli}`:''}\n${r.titulo}\nImpresión: ${r.auto} | Esfuerzo Konnecttia: ${r.esfuerzo} | Coste cliente: ${r.coste} | Estado: ${r.estado}\nQué decirle: ${r.pitch}\n${sec('PASOS',r.pasos)}${sec(r.comprasTitulo.toUpperCase(),r.compras)}${sec('OJO CON',r.avisos)}${sec('ALTERNATIVAS',r.alts)}`;
   $('copiar').onclick=async()=>{
     const b=$('copiar');
     try{await navigator.clipboard.writeText(window._resumen);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar resumen',1800);}

@@ -1,5 +1,5 @@
 import { ALL_BRANCHES, can, canAccessBranch, PERMISSION } from "@konnecttia/access";
-import { FULFILLMENT, ORDER_STATUS, operationRules, parseOperationMode } from "@konnecttia/domain";
+import { FULFILLMENT, ORDER_STATUS } from "@konnecttia/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context";
@@ -7,6 +7,7 @@ import { API_ERROR, fail } from "../lib/http";
 import { requirePermission } from "../middleware/auth";
 import { audit } from "../repositories/access";
 import { isPhoneBlocked } from "../repositories/antifraud";
+import { operationRulesOf } from "../repositories/operation";
 import { ORDER_CHANNEL } from "../repositories/orders";
 import { type OrderInput, placeOrder } from "../repositories/place-order";
 import { CONFIG_KEY, loadConfig } from "../repositories/restaurants";
@@ -50,7 +51,8 @@ const dineInSchema = z.object({
     .trim()
     .regex(/^\+?[0-9]{7,20}$/)
     .optional(),
-  metodo_pago: z.string().trim().min(1).max(40),
+  /** Opcional: la cuenta de mesa suele cobrarse al final (se elige al cobrar). */
+  metodo_pago: z.string().trim().min(1).max(40).optional(),
   notas: z.string().trim().max(500).optional(),
   items: z
     .array(
@@ -146,13 +148,12 @@ export function registerManualOrderRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       return fail(c, 400, API_ERROR.IdempotencyKeyRequired, { header: IDEMPOTENCY_HEADER });
     }
     // Con el TPV conviviendo, el pedido manual lo toma el TPV: cada pedido se cobra en un solo sistema.
-    const operation = parseOperationMode(
-      (await loadConfig(deps.sql, restaurant.id)).get(CONFIG_KEY.OperationMode),
-    );
-    if (!operationRules(operation).manualOrders) {
+    const rules = operationRulesOf(await loadConfig(deps.sql, restaurant.id));
+    const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    // Teléfono y mostrador, solo con EasyOrder como único sistema; la mesa, también si el local lo activa.
+    if (raw?.tipo_despacho === FULFILLMENT.DineIn ? !rules.tableOrders : !rules.manualOrders) {
       return c.json({ error: "manual_orders_disabled" }, 409);
     }
-    const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     const channel = manualChannel.safeParse(raw?.canal);
     let body: OrderInput;
     let tableId: number | null = null;

@@ -14,6 +14,7 @@ import { type BranchRecord, loadBranches, openChecker, unavailableItems } from "
 import { loadCatalogForItems } from "./catalog";
 import { loadEtaContext } from "./eta";
 import { resolveFulfillment } from "./fulfillment";
+import { operationRulesOf } from "./operation";
 import { type CreatedOrder, createOrder, type OrderChannel } from "./orders";
 import { privacyPolicy } from "./privacy";
 import { notifyStaff, SILENT_CHANNELS } from "./push";
@@ -29,7 +30,9 @@ import { restaurantAcceptsOrders } from "./trial";
 type WebOrderBody = import("zod").infer<typeof orderBodySchema>;
 
 /** Pedido a crear: el de la web, o uno en mesa desde el panel (teléfono opcional). */
-export type OrderInput = Omit<WebOrderBody, "tipo_despacho" | "telefono"> & {
+export type OrderInput = Omit<WebOrderBody, "tipo_despacho" | "telefono" | "metodo_pago"> & {
+  /** Opcional solo en la cuenta de mesa: se elige al cobrar. */
+  readonly metodo_pago?: string;
   readonly tipo_despacho: Fulfillment;
   readonly telefono: string;
   readonly mesa_id?: number;
@@ -89,7 +92,15 @@ export async function placeOrder(
           : API_ERROR.PickupNotAvailable,
     };
   }
-  if (!restaurant.paymentMethods.includes(body.metodo_pago)) {
+  const noMethod = body.metodo_pago === undefined;
+  if (noMethod && body.tipo_despacho !== FULFILLMENT.DineIn) {
+    return {
+      ok: false,
+      error: API_ERROR.PaymentMethodNotAccepted,
+      extra: { accepted: restaurant.paymentMethods },
+    };
+  }
+  if (body.metodo_pago !== undefined && !restaurant.paymentMethods.includes(body.metodo_pago)) {
     return {
       ok: false,
       error: API_ERROR.PaymentMethodNotAccepted,
@@ -191,7 +202,9 @@ export async function placeOrder(
     postalCode,
     customerPoint: body.tipo_despacho === FULFILLMENT.Delivery ? customerPoint : null,
     distanciaKm: delivery?.distanceKm ?? null,
-    metodoPago: body.metodo_pago,
+    metodoPago: body.metodo_pago ?? null,
+    // Sin método: si el TPV cobra la cuenta, EasyOrder no la da por pendiente de cobro.
+    sinMetodoPago: operationRulesOf(config).passToPos ? "no_aplica" : "pendiente",
     tiempoEstimado: eta,
     notas: body.notas ?? null,
     emailCliente: body.email ?? null,
