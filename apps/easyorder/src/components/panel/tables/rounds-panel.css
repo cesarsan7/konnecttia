@@ -1,0 +1,51 @@
+.k-rounds-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.k-round {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-border, #e3e0d8);
+  border-radius: 10px;
+}
+
+.k-round-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.k-round-head .k-btn {
+  margin-left: auto;
+}
+
+.k-round-lines {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.k-round-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.k-round-lines li.is-void > span:first-child {
+  text-decoration: line-through;
+}
+
+.k-round-void {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}

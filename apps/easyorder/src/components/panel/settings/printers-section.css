@@ -1,0 +1,46 @@
+.k-printers {
+  display: grid;
+  gap: 16px;
+}
+
+.k-printers-mode {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+}
+
+.k-block {
+  display: block;
+}
+
+.k-printer-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.k-printer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--k-border, #e3e0d8);
+  border-radius: 10px;
+}
+
+.k-printer.is-off {
+  opacity: 0.6;
+}
+
+.k-printer-main {
+  display: grid;
+  gap: 4px;
+}
+
+.k-printer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -18,6 +18,7 @@ import { describeApiError, normalizePhone, paymentLabel } from "@/lib/checkout";
 import { euros, eurosFromCents } from "@/lib/format";
 import { orderLines, summarizeLines } from "@/lib/panel/orders";
 import { type PreviousOrder, type PreviousOrders, rebuildLines } from "@/lib/panel/reorder";
+import { describeRoundError, PRINT_DESTINATION_LABEL } from "@/lib/panel/rounds";
 import { selectableTables, type TablePlan } from "@/lib/panel/tables";
 import { type WaiterChoice, type WaiterList, waiterBody, waitersFor } from "@/lib/panel/waiters";
 import type { Branch, DeliveryZone, Menu, MenuItem } from "@/lib/types";
@@ -36,6 +37,7 @@ type Fulfillment = "retiro" | "delivery" | "mesa";
 export function ManualOrder({
   defaultBranchId,
   table = null,
+  rounds = false,
   onClose,
   onCreated,
 }: {
@@ -46,8 +48,10 @@ export function ManualOrder({
     readonly nombre: string;
     readonly sucursal_id: number;
   } | null;
+  /** Mesa por rondas: «Enviar a cocina» añade una comanda a la cuenta de la mesa. */
+  readonly rounds?: boolean;
   readonly onClose: () => void;
-  readonly onCreated: (message: string) => void;
+  readonly onCreated: (message: string, tone?: "ok" | "error") => void;
 }) {
   const { api, publicApi } = usePanel();
   const { slug, access, can } = useAccess();
@@ -230,6 +234,30 @@ export function ManualOrder({
     }
     setBusy(true);
     setError(null);
+    if (rounds && table) {
+      const sent = await api.sendRound(
+        slug,
+        table.id,
+        {
+          ...waiterBody(waiter),
+          metodo_pago: payment,
+          lineas: toOrderItems(lines),
+        },
+        idempotency.current,
+      );
+      setBusy(false);
+      if (!sent.ok) {
+        const body = sent.body as { error?: string } | null;
+        return setError(describeRoundError(sent.status, body?.error));
+      }
+      const missing = sent.data.sin_impresora.map((item) => PRINT_DESTINATION_LABEL[item]);
+      return onCreated(
+        missing.length > 0
+          ? `Ronda ${sent.data.ronda} enviada, pero no hay impresora en ${missing.join(" ni ")}: avisa de palabra.`
+          : `Ronda ${sent.data.ronda} enviada a cocina · cuenta ${euros(sent.data.total)}`,
+        missing.length > 0 ? "error" : "ok",
+      );
+    }
     const result = await api.manualOrder(
       slug,
       dineIn
@@ -611,7 +639,13 @@ export function ManualOrder({
               </p>
             ) : null}
             <button type="submit" className="k-btn k-btn-primary k-btn-block" disabled={busy}>
-              {busy ? "Creando…" : `Crear pedido · ${eurosFromCents(subtotal)}`}
+              {busy
+                ? rounds
+                  ? "Enviando…"
+                  : "Creando…"
+                : rounds
+                  ? `Enviar a cocina · ${eurosFromCents(subtotal)}`
+                  : `Crear pedido · ${eurosFromCents(subtotal)}`}
             </button>
           </section>
         </div>

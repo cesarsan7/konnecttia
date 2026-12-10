@@ -139,6 +139,62 @@ export const MODULE_HELP = {
         "Pizza sin lácteos + extra de queso (lácteos): al añadirlo, el cliente ve «lácteos».",
     },
   ],
+  modoOperacion: [
+    {
+      campo: "EasyOrder lleva los pedidos y el cobro",
+      para: "Locales que no tienen otro sistema de caja: EasyOrder toma los pedidos de mesa, los manda a cocina y barra y cierra la caja.",
+      como: "El mesero abre la mesa, añade productos y pulsa «Enviar a cocina»: cada envío es una ronda. La cuenta de la mesa es una sola y suma todas las rondas.",
+      ejemplo:
+        "Un bar sin TPV: el mesero toma la primera ronda de bebidas y, media hora después, la de comida, sobre la misma cuenta.",
+    },
+    {
+      campo: "Convive con mi TPV",
+      para: "Locales que ya facturan y cobran con su TPV y solo quieren recibir aquí los pedidos digitales (web, QR, WhatsApp).",
+      como: "EasyOrder imprime solo los pedidos digitales, con el rótulo «PEDIDO DIGITAL», su origen y el código E-xxxx. Los pedidos manuales y las rondas de mesero se desactivan: esos se toman en el TPV. Cada pedido digital se marca «Pasado al TPV» cuando alguien lo teclea allí.",
+      ejemplo:
+        "Arepas Factory sigue con su TPV: un pedido de la web sale en la impresora de cocina de EasyOrder y, al teclearlo en el TPV, se marca como pasado.",
+      cuidado:
+        "Un pedido se imprime y se cobra en un solo sistema. Cambiar de modo no borra pedidos ya hechos. El ticket de cliente de EasyOrder dice «No es factura»: el ticket fiscal lo emite el establecimiento.",
+    },
+  ],
+  impresoras: [
+    {
+      campo: "Impresora por destino",
+      para: "Que la comida salga en cocina y las bebidas en barra, cada una en su sitio.",
+      como: "Cada categoría de la carta tiene un destino (cocina o barra). Una ronda genera un ticket por destino. Puedes tener varias impresoras para el mismo destino.",
+      ejemplo: "Cerveza y refrescos en la categoría «Bebidas» (barra); bocadillos en «Cocina».",
+      cuidado:
+        "Si un destino no tiene impresora, la comanda se envía igual pero no sale ticket: te lo avisamos al enviar.",
+    },
+    {
+      campo: "Imprimir en este equipo",
+      para: "Elegir qué navegador (ordenador o tableta) manda los tickets a la impresora conectada a él.",
+      como: "Pulsa «Imprimir en este equipo» en la impresora. Ese navegador debe quedarse abierto con el panel. Si deja de dar señal, otro equipo puede «Tomar el relevo».",
+      cuidado:
+        "Un navegador no puede buscar impresoras en la red: solo ve las del sistema donde se abre. Para imprimir sin diálogo, abre Chrome con --kiosk-printing.",
+    },
+    {
+      campo: "Al llegar / Al aceptar",
+      para: "Decidir cuándo sale el ticket de un pedido nuevo.",
+      como: "Solo se imprime una vez por pedido, aunque recargues el panel o se corte la conexión. Reimprimir es siempre manual y sale marcado COPIA.",
+    },
+  ],
+  rondas: [
+    {
+      campo: "Enviar a cocina",
+      para: "Mandar lo que el cliente ha pedido ahora, sin esperar a cerrar la cuenta.",
+      como: "Añade productos y pulsa «Enviar a cocina»: se crea una ronda nueva con un ticket por destino (cocina, barra). Las siguientes rondas se suman a la misma cuenta de la mesa.",
+      ejemplo:
+        "Ronda 1: dos cervezas (barra). Ronda 2, más tarde: un bocadillo (cocina). La cuenta suma ambas.",
+      cuidado:
+        "No se puede modificar una ronda enviada. Para quitar algo usa «Anular» con un motivo: sale un ticket de ANULACIÓN en el destino y la línea queda en el historial.",
+    },
+    {
+      campo: "Reimprimir",
+      para: "Cuando un ticket se atasca o se pierde.",
+      como: "Sale una copia marcada COPIA. No crea otra comanda ni cambia la cuenta.",
+    },
+  ],
   comanda: [
     {
       campo: "Papel (58 / 80 mm)",

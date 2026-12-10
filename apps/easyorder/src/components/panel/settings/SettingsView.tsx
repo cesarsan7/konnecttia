@@ -53,6 +53,7 @@ import { BrandSection } from "./BrandSection";
 import { DeliveryPhotoSetting } from "./DeliveryPhotoSetting";
 import { DeliverySection } from "./DeliverySection";
 import { PeakTimes } from "./PeakTimes";
+import { PrintersSection } from "./PrintersSection";
 import { QrLinks } from "./QrLinks";
 
 const TAB = {
@@ -67,6 +68,7 @@ const TAB = {
   Billing: "plan",
   Sounds: "sonidos",
   Agent: "agente",
+  Printers: "impresoras",
 } as const;
 type Tab = (typeof TAB)[keyof typeof TAB];
 
@@ -186,6 +188,7 @@ export function SettingsView() {
         { id: TAB.Branches, label: data.locales.length > 1 ? "Locales" : "Local" },
         { id: TAB.Brand, label: "Marca" },
         { id: TAB.Links, label: "Enlaces y QR" },
+        { id: TAB.Printers, label: "Impresoras" },
         { id: TAB.Sounds, label: "Sonidos" },
         ...(can(PERMISSION.AgentConfigure) ? [{ id: TAB.Agent, label: "Agente de WhatsApp" }] : []),
         { id: TAB.Billing, label: "Plan y facturación" },
@@ -276,6 +279,9 @@ export function SettingsView() {
         <BrandSection restaurant={data.restaurante} editable={editRestaurant} save={save} />
       ) : null}
       {current === TAB.Links ? <QrLinks /> : null}
+      {current === TAB.Printers ? (
+        <PrintersSection editable={editRestaurant} notify={toast} />
+      ) : null}
       {current === TAB.Sounds ? (
         <SoundsSection data={data} editable={editRestaurant} save={save} patch={patch} />
       ) : null}

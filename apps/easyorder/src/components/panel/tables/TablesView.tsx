@@ -13,6 +13,7 @@ import {
   STATUS_LABEL,
   summarizeLines,
 } from "@/lib/panel/orders";
+import type { OperationMode } from "@/lib/panel/rounds";
 import {
   type DiningTable,
   groupByZone,
@@ -34,6 +35,7 @@ import { Modal } from "../menu/Modal";
 import { ManualOrder } from "../orders/ManualOrder";
 import { usePanel } from "../PanelProvider";
 import { PERMISSION, useAccess } from "../PanelShell";
+import { RoundsPanel } from "./RoundsPanel";
 import { WaitersDialog } from "./WaitersDialog";
 
 type Load =
@@ -67,9 +69,12 @@ export function TablesView() {
   const [editingZone, setEditingZone] = useState<TableZone | "new" | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [now, setNow] = useState(() => new Date());
+  // Modo de operación: con TPV propio, las mesas se consultan pero no se toman pedidos aquí.
+  const [mode, setMode] = useState<OperationMode>("independiente");
+  const [roundsVersion, setRoundsVersion] = useState(0);
   const allowed = can(PERMISSION.TablesView);
   const canManage = can(PERMISSION.TablesManage);
-  const canOrder = can(PERMISSION.OrdersCreate);
+  const canOrder = can(PERMISSION.OrdersCreate) && mode === "independiente";
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     const id = Date.now() + Math.random();
@@ -96,6 +101,17 @@ export function TablesView() {
   useEffect(() => {
     if (allowed) void loadWaiters();
   }, [allowed, loadWaiters]);
+
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    void api.printing(slug).then((result) => {
+      if (active && result.ok) setMode(result.data.modo_operacion);
+    });
+    return () => {
+      active = false;
+    };
+  }, [allowed, api, slug]);
 
   useEffect(() => {
     if (!allowed) return;
@@ -292,6 +308,8 @@ export function TablesView() {
           canManage={canManage}
           waiters={waiters}
           canOrder={canOrder}
+          rounds={mode === "independiente"}
+          roundsVersion={roundsVersion}
           onClose={() => setSelectedId(null)}
           onOrder={() => {
             setOrdering(selected);
@@ -308,10 +326,12 @@ export function TablesView() {
         <ManualOrder
           defaultBranchId={ordering.sucursal_id}
           table={{ id: ordering.id, nombre: ordering.nombre, sucursal_id: ordering.sucursal_id }}
+          rounds
           onClose={() => setOrdering(null)}
-          onCreated={(message) => {
+          onCreated={(message, tone) => {
             setOrdering(null);
-            toast(message);
+            toast(message, tone);
+            setRoundsVersion((value) => value + 1);
             void load();
           }}
         />
@@ -528,6 +548,9 @@ function TableDetail(props: {
   readonly canManage: boolean;
   readonly waiters: WaiterList | null;
   readonly canOrder: boolean;
+  /** Modo independiente: las comandas se envían por rondas desde aquí. */
+  readonly rounds: boolean;
+  readonly roundsVersion: number;
   readonly onClose: () => void;
   readonly onOrder: () => void;
   readonly onChanged: (message: string | null, tone?: Toast["tone"]) => void;
@@ -703,6 +726,15 @@ function TableDetail(props: {
             ) : null}
           </section>
         )}
+
+        {props.rounds && table.pedidos.length > 0 ? (
+          <RoundsPanel
+            tableId={table.id}
+            version={props.roundsVersion}
+            canVoid={can(PERMISSION.OrdersCancel)}
+            onChanged={(message, tone) => props.onChanged(message, tone)}
+          />
+        ) : null}
 
         <div className="k-dialog-actions k-dialog-actions-split">
           <span className="k-dialog-actions">

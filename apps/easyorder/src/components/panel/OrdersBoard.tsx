@@ -34,6 +34,7 @@ import { ManualOrder } from "./orders/ManualOrder";
 import { OrderCard } from "./orders/OrderCard";
 import { OrdersTable } from "./orders/OrdersTable";
 import { PrintSettingsDialog } from "./orders/PrintSettingsDialog";
+import { TpvPending } from "./orders/TpvPending";
 import { usePanel } from "./PanelProvider";
 import { PERMISSION, useAccess } from "./PanelShell";
 import { PushToggle } from "./PushToggle";
@@ -87,6 +88,23 @@ export function OrdersBoard() {
   // El aviso de pedidos nuevos lee la preferencia actual sin recrear la carga del tablero.
   const printRef = useRef(printSettings);
   printRef.current = printSettings;
+  // Con impresoras configuradas en el servidor, el servidor imprime las llegadas: el navegador
+  // no debe imprimir también (saldría dos veces). La impresión manual sigue y sale como COPIA.
+  const serverPrintRef = useRef(false);
+  // «Convive con mi TPV»: sin pedidos manuales aquí y con la lista de pendientes de pasar al TPV.
+  const [convive, setConvive] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void api.printing(slug).then((result) => {
+      if (active && result.ok) {
+        serverPrintRef.current = result.data.impresoras.some((printer) => printer.activa);
+        setConvive(result.data.modo_operacion === "convive_tpv");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, slug]);
 
   const print = useCallback(
     (order: PanelOrder) =>
@@ -96,6 +114,7 @@ export function OrdersBoard() {
           timeZone: access.restaurante.zona_horaria,
           paper: printRef.current.paper,
           copia: printRef.current.copia,
+          ...(serverPrintRef.current ? { rotulos: ["COPIA"] } : {}),
         }),
       ),
     [access.restaurante.nombre, access.restaurante.zona_horaria],
@@ -158,7 +177,7 @@ export function OrdersBoard() {
     if (sound) playChime(sound);
     if (arrivals.length > 0) {
       // Comanda automática de los pedidos nuevos (una por pedido, en orden de llegada).
-      if (printRef.current.alLlegar) {
+      if (printRef.current.alLlegar && !serverPrintRef.current) {
         for (const order of [...arrivals].reverse()) print(order);
       }
       setFresh((current) => new Set([...current, ...arrivals.map((order) => order.id)]));
@@ -281,6 +300,7 @@ export function OrdersBoard() {
         action.kind === "status" &&
         action.to === "confirmado" &&
         printRef.current.alAceptar &&
+        !serverPrintRef.current &&
         !printRef.current.alLlegar
       ) {
         print(order);
@@ -397,7 +417,7 @@ export function OrdersBoard() {
             {chime.enabled ? "Sonido activado" : "Activar sonido"}
           </button>
           <PushToggle />
-          {permissions.create ? (
+          {permissions.create && !convive ? (
             <button
               type="button"
               className="k-btn k-btn-primary k-btn-sm"
@@ -409,6 +429,7 @@ export function OrdersBoard() {
           ) : null}
         </div>
       </header>
+      {convive ? <TpvPending refreshKey={orders?.length ?? 0} /> : null}
 
       <FirstSteps />
 

@@ -106,6 +106,7 @@ export function CategoryEditor({
 }: Common & { readonly category: AdminCategory | null }) {
   const [nombre, setNombre] = useState(category?.nombre ?? "");
   const [activa, setActiva] = useState(category?.activa ?? true);
+  const [destino, setDestino] = useState<"barra" | "cocina">(category?.destino ?? "cocina");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -117,10 +118,12 @@ export function CategoryEditor({
       ? await props.api.menuChange(props.slug, "PATCH", `/categorias/${category.id}`, {
           nombre: nombre.trim(),
           activa,
+          destino,
         })
       : await props.api.menuChange(props.slug, "POST", "/categorias", {
           nombre: nombre.trim(),
           activa,
+          destino,
         });
     setBusy(false);
     if (!result.ok) return setError(errorMessage(result));
@@ -149,6 +152,19 @@ export function CategoryEditor({
             placeholder="Ej.: Hamburguesas"
             required
           />
+        </label>
+        <label className="k-field">
+          <span>Se prepara en</span>
+          <select
+            value={destino}
+            onChange={(event) => setDestino(event.target.value === "barra" ? "barra" : "cocina")}
+          >
+            <option value="cocina">Cocina</option>
+            <option value="barra">Barra</option>
+          </select>
+          <small className="k-muted">
+            En las rondas de mesa, cada destino imprime su propio ticket. Ej.: bebidas en Barra.
+          </small>
         </label>
         <Toggle checked={activa} onChange={setActiva} label="Visible en la carta" />
         <div className="k-dialog-actions k-dialog-actions-split">

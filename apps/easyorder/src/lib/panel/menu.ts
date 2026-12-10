@@ -7,6 +7,8 @@ export type AdminCategory = {
   readonly nombre: string;
   readonly activa: boolean;
   readonly orden: number;
+  /** Dónde se prepara: sus líneas salen en la impresora de ese destino. */
+  readonly destino: "barra" | "cocina";
 };
 
 export type AdminVariant = {

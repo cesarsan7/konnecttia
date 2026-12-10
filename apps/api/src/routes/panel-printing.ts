@@ -89,7 +89,7 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     });
 
   // Configuración y lista de impresoras (con quién imprime en cada una).
-  app.get("/:slug/impresion", requirePermission(deps, PERMISSION.SettingsView), async (c) => {
+  app.get("/:slug/impresion", requirePermission(deps, PERMISSION.OrdersView), async (c) => {
     const restaurant = c.get("restaurant");
     const access = c.get("access");
     const config = await loadConfig(sql, restaurant.id);

@@ -16,6 +16,14 @@ import type { FirstSteps } from "./onboarding";
 import type { OrderProofs } from "./proofs";
 import type { PushState } from "./push";
 import type { PreviousOrders } from "./reorder";
+import type {
+  OperationMode,
+  PrintingState,
+  PrintTicket,
+  Round,
+  RoundSent,
+  TpvPending,
+} from "./rounds";
 import type { DeliveryZone, PeakTime, Settings, ZoneBranch } from "./settings";
 import type { TablePlan } from "./tables";
 import type { InvitePreview, MemberName, RolesCatalog, Team } from "./team";
@@ -148,6 +156,63 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
         method: "PUT",
         body: JSON.stringify(name),
       }),
+    /** Rondas (comandas) de la cuenta de una mesa. */
+    rounds: (slug: string, tableId: number) =>
+      request<{ comandas: Round[] }>(panel(slug, `/mesas/${tableId}/comandas`)),
+    /** «Enviar a cocina»: agrupa lo pendiente en una comanda nueva (un ticket por destino). */
+    sendRound: (slug: string, tableId: number, body: unknown, idempotencyKey: string) =>
+      request<RoundSent>(panel(slug, `/mesas/${tableId}/comandas`), {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(body),
+      }),
+    voidLine: (slug: string, lineId: number, motivo: string) =>
+      send<{ id: number; trabajos: number }>(slug, `/lineas/${lineId}/anular`, "POST", { motivo }),
+    reprintRound: (slug: string, roundId: number, destino?: string) =>
+      send<{ trabajos: number; copia: number }>(
+        slug,
+        `/comandas/${roundId}/reimprimir`,
+        "POST",
+        destino ? { destino } : {},
+      ),
+    printing: (slug: string) => request<PrintingState>(panel(slug, "/impresion")),
+    changePrinting: (
+      slug: string,
+      body: { modo_operacion?: OperationMode; impresion_automatica_momento?: "llegar" | "aceptar" },
+    ) => send<{ ok: boolean }>(slug, "/impresion", "PATCH", body),
+    /** Impresoras: `path` relativo a /impresoras (vacío, «/12», «/12/equipo»). */
+    printerChange: (
+      slug: string,
+      path: string,
+      method: "POST" | "PATCH" | "DELETE",
+      body?: unknown,
+    ) =>
+      send<{ id?: number; ok?: boolean; desactivada?: boolean }>(
+        slug,
+        `/impresoras${path}`,
+        method,
+        body,
+      ),
+    /** Señal de vida del equipo y trabajos de impresión que le tocan. */
+    printJobs: (slug: string, deviceId: string) =>
+      request<{ trabajos: PrintTicket[] }>(
+        panel(slug, `/impresion/trabajos?${new URLSearchParams({ equipo: deviceId })}`),
+      ),
+    printResult: (slug: string, jobId: number, deviceId: string, ok: boolean, error?: string) =>
+      send<{ ok: boolean }>(slug, `/impresion/trabajos/${jobId}/resultado`, "POST", {
+        equipo_id: deviceId,
+        ok,
+        ...(error ? { error } : {}),
+      }),
+    tpvPending: (slug: string) =>
+      request<{ pendientes: TpvPending[] }>(panel(slug, "/tpv/pendientes")),
+    passToTpv: (slug: string, orderId: number, referencia?: string) =>
+      send<{ pedido_id: number }>(
+        slug,
+        `/orders/${orderId}/pasado-tpv`,
+        "POST",
+        referencia ? { referencia } : {},
+      ),
     manualOrder: (slug: string, body: unknown, idempotencyKey: string) =>
       request<{
         id: number;

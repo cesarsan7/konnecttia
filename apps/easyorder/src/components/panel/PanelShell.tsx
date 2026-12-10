@@ -12,6 +12,7 @@ import { Icon, type IconName } from "./Icon";
 import { IncidentAlerts } from "./IncidentAlerts";
 import { rememberRestaurant } from "./LoginScreen";
 import { usePanel } from "./PanelProvider";
+import { PrintAgent } from "./PrintAgent";
 import { ProfileDialog } from "./ProfileDialog";
 import { SupportBanner } from "./SupportBanner";
 import { TrialBanner } from "./TrialBanner";
@@ -23,6 +24,7 @@ export const PERMISSION = {
   OrdersChangeStatus: "orders.change_status",
   OrdersCreate: "orders.create",
   OrdersUpdate: "orders.update",
+  OrdersCancel: "orders.cancel",
   AnalyticsView: "analytics.view",
   MenuView: "menu.view",
   MenuCreate: "menu.create",
@@ -327,6 +329,7 @@ export function PanelShell({ children }: { readonly children: ReactNode }) {
           {can(PERMISSION.OrdersView) || can(PERMISSION.AgentHandoffsView) ? (
             <IncidentAlerts slug={slug} />
           ) : null}
+          {can(PERMISSION.OrdersView) ? <PrintAgent /> : null}
           <PanelGuide slug={slug} access={access} />
           {access.soporte ? <SupportBanner support={access.soporte} /> : null}
           <TrialBanner trial={access.prueba} />
