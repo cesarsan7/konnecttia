@@ -79,6 +79,8 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
     });
 
   return {
+    /** Dirección base de la API: la URL que se configura en una impresora CloudPRNT. */
+    baseUrl: base,
     /** Token de la sesión (lo usa el tiempo real del tablero). */
     token: getToken,
     boardStreamUrl: (slug: string) => `${base}${panel(slug, "/orders/stream")}`,
@@ -188,7 +190,7 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
       method: "POST" | "PATCH" | "DELETE",
       body?: unknown,
     ) =>
-      send<{ id?: number; ok?: boolean; desactivada?: boolean }>(
+      send<{ id?: number; ok?: boolean; desactivada?: boolean; cloudprnt_token?: string }>(
         slug,
         `/impresoras${path}`,
         method,

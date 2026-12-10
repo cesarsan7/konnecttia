@@ -7,6 +7,7 @@ import { API_ERROR, fail } from "./lib/http";
 import { agenteRoutes } from "./routes/agente";
 import { altaRoutes } from "./routes/alta";
 import { authRoutes } from "./routes/auth";
+import { cloudprntRoutes } from "./routes/cloudprnt";
 import { meRoutes } from "./routes/me";
 import { panelRoutes } from "./routes/panel";
 import { plataformaRoutes } from "./routes/plataforma";
@@ -40,6 +41,7 @@ export function createApp(deps: AppDeps) {
   app.route("/panel", panelRoutes(deps));
   app.route("/plataforma", plataformaRoutes(deps));
   app.route("/webhooks", webhookRoutes(deps));
+  app.route("/cloudprnt", cloudprntRoutes(deps));
 
   app.onError((error, c) => {
     // Nunca se devuelven detalles internos: solo una referencia para soporte.
