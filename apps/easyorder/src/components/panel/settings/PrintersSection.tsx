@@ -44,6 +44,8 @@ export function PrintersSection({
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [mine, setMine] = useState(false);
+  /** URL secreta recién creada o regenerada: se enseña una sola vez. */
+  const [secret, setSecret] = useState<{ nombre: string; token: string } | null>(null);
   const me = deviceId();
 
   const load = useCallback(async () => {
@@ -203,6 +205,26 @@ export function PrintersSection({
                     "Este equipo ya no imprime aquí.",
                   )
                 }
+                onNewUrl={() =>
+                  void (async () => {
+                    if (
+                      !window.confirm(
+                        "La URL actual dejará de funcionar y tendrás que configurar la nueva en la impresora. ¿Continuar?",
+                      )
+                    )
+                      return;
+                    const result = await api.printerChange(
+                      slug,
+                      `/${printer.id}/cloudprnt/token`,
+                      "POST",
+                    );
+                    if (!result.ok || !result.data.cloudprnt_token) {
+                      return notify("No se pudo generar la URL. Inténtalo de nuevo.", "error");
+                    }
+                    setSecret({ nombre: printer.nombre, token: result.data.cloudprnt_token });
+                    await load();
+                  })()
+                }
                 onToggle={() =>
                   void run(() =>
                     api.printerChange(slug, `/${printer.id}`, "PATCH", { activa: !printer.activa }),
@@ -220,6 +242,14 @@ export function PrintersSection({
         )}
       </section>
 
+      {secret ? (
+        <CloudPrntSecret
+          nombre={secret.nombre}
+          url={`${api.baseUrl}/cloudprnt/${secret.token}`}
+          onClose={() => setSecret(null)}
+        />
+      ) : null}
+
       {adding ? (
         <AddPrinter
           state={state}
@@ -231,6 +261,12 @@ export function PrintersSection({
               return false;
             }
             notify("Impresora añadida.");
+            if (result.data.cloudprnt_token) {
+              setSecret({
+                nombre: String((body as { nombre: string }).nombre),
+                token: result.data.cloudprnt_token,
+              });
+            }
             setAdding(false);
             await load();
             return true;
@@ -251,6 +287,7 @@ function PrinterRow(props: {
   readonly onRelease: () => void;
   readonly onToggle: () => void;
   readonly onRemove: () => void;
+  readonly onNewUrl: () => void;
 }) {
   const { printer, state, me } = props;
   const branch = state.locales.find((item) => item.id === printer.sucursal_id)?.nombre ?? "Local";
@@ -270,11 +307,30 @@ function PrinterRow(props: {
               ? "Imprime este equipo"
               : `Imprime: ${holder.nombre ?? "otro equipo"}`
             : printer.tipo === "cloudprnt"
-              ? "Impresora en la nube"
+              ? cloudPrntStatus(printer)
               : "Sin equipo: no sale ticket"}
         </span>
+        {printer.tipo === "cloudprnt" && printer.cloudprnt_mac ? (
+          <span className="k-muted k-small">
+            Detectada: {printer.cloudprnt_mac}
+            {printer.cloudprnt_estado ? ` · ${printer.cloudprnt_estado}` : ""}
+          </span>
+        ) : null}
         {!printer.activa ? <span className="k-chip">Desactivada</span> : null}
       </div>
+      {props.editable && printer.tipo === "cloudprnt" ? (
+        <div className="k-printer-actions">
+          <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onNewUrl}>
+            Nueva URL
+          </button>
+          <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onToggle}>
+            {printer.activa ? "Desactivar" : "Activar"}
+          </button>
+          <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onRemove}>
+            Eliminar
+          </button>
+        </div>
+      ) : null}
       {props.editable && printer.tipo === "navegador" ? (
         <div className="k-printer-actions">
           {isMe ? (
@@ -302,6 +358,56 @@ function PrinterRow(props: {
   );
 }
 
+function cloudPrntStatus(printer: Printer): string {
+  if (!printer.activa) return "Impresora en la nube";
+  if (printer.cloudprnt_conectada) return "Conectada";
+  return printer.cloudprnt_mac ? "Sin señal: revisa la impresora" : "Esperando su primera conexión";
+}
+
+/** La URL secreta de una impresora CloudPRNT: se ve una sola vez. */
+function CloudPrntSecret(props: {
+  readonly nombre: string;
+  readonly url: string;
+  readonly onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="k-card k-settings" aria-label="URL de la impresora">
+      <h3 className="k-subtitle">URL de «{props.nombre}»</h3>
+      <p className="k-muted k-small">
+        Cópiala ahora en la configuración CloudPRNT de la impresora (Server URL). No se vuelve a
+        mostrar: si la pierdes, genera una nueva. Quien tenga esta URL puede pedir los tickets del
+        local.
+      </p>
+      <input
+        readOnly
+        value={props.url}
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label="URL CloudPRNT"
+      />
+      <div className="k-dialog-actions">
+        <button
+          type="button"
+          className="k-btn k-btn-secondary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(props.url);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Copiada" : "Copiar"}
+        </button>
+        <button type="button" className="k-btn k-btn-go" onClick={props.onClose}>
+          Ya la he copiado
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function AddPrinter(props: {
   readonly state: PrintingState;
   readonly onClose: () => void;
@@ -312,6 +418,7 @@ function AddPrinter(props: {
   const [destinos, setDestinos] = useState<PrintDestination[]>(["cocina"]);
   const [paper, setPaper] = useState<58 | 80>(80);
   const [copia, setCopia] = useState<"cocina" | "cliente">("cocina");
+  const [tipo, setTipo] = useState<"navegador" | "cloudprnt">("navegador");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
@@ -322,6 +429,7 @@ function AddPrinter(props: {
     setError(null);
     await props.onSave({
       nombre: nombre.trim(),
+      tipo,
       sucursal_id: branch,
       destinos,
       papel_mm: paper,
@@ -337,6 +445,16 @@ function AddPrinter(props: {
         <label className="k-field">
           <span>Nombre</span>
           <input value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} />
+        </label>
+        <label className="k-field">
+          <span>Conexión</span>
+          <select
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value === "cloudprnt" ? "cloudprnt" : "navegador")}
+          >
+            <option value="navegador">Impresora de un equipo (navegador)</option>
+            <option value="cloudprnt">Impresora Star con CloudPRNT (por internet)</option>
+          </select>
         </label>
         {props.state.locales.length > 1 ? (
           <label className="k-field">

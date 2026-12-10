@@ -18,8 +18,10 @@ import {
   claimJobs,
   dbNow,
   finishJob,
+  hashCloudPrntToken,
   heartbeat,
   loadPrinters,
+  newCloudPrntToken,
   relaySeconds,
   releasePrinters,
   takePrinter,
@@ -52,7 +54,11 @@ const configSchema = z
   })
   .strict();
 
+/** Una impresora CloudPRNT se considera conectada si llamó en este margen (suele sondear cada pocos segundos). */
+const CLOUDPRNT_ALIVE_SECONDS = 120;
+
 const printerSchema = z.object({
+  tipo: z.enum(["navegador", "cloudprnt"]).default("navegador"),
   nombre: z.string().trim().min(1).max(80),
   sucursal_id: positiveInt,
   destinos: z.array(z.string().refine(isPrintDestination)).min(1).max(PRINT_DESTINATIONS.length),
@@ -124,6 +130,12 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
               ? { id: printer.equipoId, nombre: printer.equipoNombre }
               : null,
           cloudprnt_mac: printer.cloudprntMac,
+          cloudprnt_visto_at: printer.cloudprntVistoAt?.toISOString() ?? null,
+          cloudprnt_estado: printer.cloudprntEstado,
+          cloudprnt_conectada:
+            printer.tipo === "cloudprnt" &&
+            printer.cloudprntVistoAt !== null &&
+            now.getTime() - printer.cloudprntVistoAt.getTime() <= CLOUDPRNT_ALIVE_SECONDS * 1000,
         };
       }),
     });
@@ -173,16 +185,23 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     if (!(await saveable(c, parsed.data.sucursal_id))) {
       return fail(c, 404, API_ERROR.BranchNotAvailable);
     }
+    // CloudPRNT: el secreto de la URL se genera aquí, se guarda solo su hash y se muestra una vez.
+    const token = parsed.data.tipo === "cloudprnt" ? newCloudPrntToken() : null;
     const [row] = await sql<{ id: number }[]>`
       INSERT INTO public.impresora
-        (restaurante_id, sucursal_id, nombre, destinos, papel_mm, copia, activa)
+        (restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
+         cloudprnt_token_hash)
       VALUES (${restaurant.id}, ${parsed.data.sucursal_id}, ${parsed.data.nombre},
-              ${parsed.data.destinos}, ${parsed.data.papel_mm}, ${parsed.data.copia},
-              ${parsed.data.activa})
+              ${parsed.data.tipo}, ${parsed.data.destinos}, ${parsed.data.papel_mm},
+              ${parsed.data.copia}, ${parsed.data.activa},
+              ${token ? hashCloudPrntToken(token) : null})
       RETURNING id
     `;
-    await record(c, "impresora.crear", row?.id ?? null, { nombre: parsed.data.nombre });
-    return c.json({ id: row?.id }, 201);
+    await record(c, "impresora.crear", row?.id ?? null, {
+      nombre: parsed.data.nombre,
+      tipo: parsed.data.tipo,
+    });
+    return c.json({ id: row?.id, ...(token ? { cloudprnt_token: token } : {}) }, 201);
   });
 
   app.patch(
@@ -239,6 +258,34 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     },
   );
 
+  // Nuevo secreto para la URL de una impresora CloudPRNT: la anterior deja de valer y la impresora
+  // vuelve a «detectarse» con su MAC. Se muestra una sola vez.
+  app.post(
+    "/:slug/impresoras/:id/cloudprnt/token",
+    requirePermission(deps, PERMISSION.SettingsUpdate),
+    async (c) => {
+      const restaurant = c.get("restaurant");
+      const id = idParam(c);
+      if (id === null) return fail(c, 404, API_ERROR.NotFound);
+      const [current] = await sql<{ sucursal_id: number }[]>`
+        SELECT sucursal_id FROM public.impresora
+        WHERE id = ${id} AND restaurante_id = ${restaurant.id} AND tipo = 'cloudprnt'
+      `;
+      if (!current || !canAccessBranch(c.get("access"), current.sucursal_id)) {
+        return fail(c, 404, API_ERROR.NotFound);
+      }
+      const token = newCloudPrntToken();
+      await sql`
+        UPDATE public.impresora
+        SET    cloudprnt_token_hash = ${hashCloudPrntToken(token)}, cloudprnt_mac = NULL,
+               cloudprnt_visto_at = NULL, cloudprnt_estado = NULL
+        WHERE  id = ${id} AND restaurante_id = ${restaurant.id}
+      `;
+      await record(c, "impresora.cloudprnt_token", id);
+      return c.json({ cloudprnt_token: token });
+    },
+  );
+
   // Este equipo pide ser el titular de una impresora.
   app.post(
     "/:slug/impresoras/:id/equipo",
@@ -249,7 +296,8 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       const parsed = takeSchema.safeParse(await c.req.json().catch(() => null));
       if (id === null || !parsed.success) return fail(c, 400, API_ERROR.InvalidBody);
       const [current] = await sql<{ sucursal_id: number }[]>`
-      SELECT sucursal_id FROM public.impresora WHERE id = ${id} AND restaurante_id = ${restaurant.id}
+      SELECT sucursal_id FROM public.impresora
+      WHERE id = ${id} AND restaurante_id = ${restaurant.id} AND tipo = 'navegador'
     `;
       if (!current || !canAccessBranch(c.get("access"), current.sucursal_id)) {
         return fail(c, 404, API_ERROR.NotFound);

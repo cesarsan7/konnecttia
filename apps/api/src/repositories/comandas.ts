@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import {
   accountIsOpen,
   checkVoidLine,
@@ -32,7 +33,13 @@ import { unavailableItems } from "./branches";
 import { loadCatalogForItems } from "./catalog";
 import { legacyItemsSnapshot, ORDER_CHANNEL } from "./orders";
 import { type OrderInput, placeOrder } from "./place-order";
-import { CONFIG_KEY, loadConfig, type Restaurant, surchargeRules } from "./restaurants";
+import {
+  CONFIG_KEY,
+  findRestaurantById,
+  loadConfig,
+  type Restaurant,
+  surchargeRules,
+} from "./restaurants";
 
 type Tx = TransactionSql<{ bigint: number }>;
 
@@ -81,6 +88,8 @@ export type PrinterRecord = PrinterRoute & {
   readonly equipoNombre: string | null;
   readonly equipoLatidoAt: Date | null;
   readonly cloudprntMac: string | null;
+  readonly cloudprntVistoAt: Date | null;
+  readonly cloudprntEstado: string | null;
 };
 
 type PrinterRow = {
@@ -97,6 +106,8 @@ type PrinterRow = {
   equipo_nombre: string | null;
   equipo_latido_at: Date | null;
   cloudprnt_mac: string | null;
+  cloudprnt_visto_at: Date | null;
+  cloudprnt_estado: string | null;
 };
 
 function toPrinter(row: PrinterRow): PrinterRecord {
@@ -114,13 +125,16 @@ function toPrinter(row: PrinterRow): PrinterRecord {
     equipoNombre: row.equipo_nombre,
     equipoLatidoAt: row.equipo_latido_at,
     cloudprntMac: row.cloudprnt_mac,
+    cloudprntVistoAt: row.cloudprnt_visto_at,
+    cloudprntEstado: row.cloudprnt_estado,
   };
 }
 
 export async function loadPrinters(sql: Sql | Tx, restauranteId: number): Promise<PrinterRecord[]> {
   const rows = await sql<PrinterRow[]>`
     SELECT id, restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
-           equipo_id, equipo_nombre, equipo_latido_at, cloudprnt_mac
+           equipo_id, equipo_nombre, equipo_latido_at, cloudprnt_mac, cloudprnt_visto_at,
+           cloudprnt_estado
     FROM   public.impresora
     WHERE  restaurante_id = ${restauranteId}
     ORDER  BY sucursal_id, id
@@ -1077,4 +1091,131 @@ export async function releasePrinters(
 export async function dbNow(sql: Sql): Promise<Date> {
   const [row] = await sql<{ ahora: Date }[]>`SELECT now() AS ahora`;
   return row?.ahora ?? new Date();
+}
+
+// ---------------------------------------------------------------------------
+// CloudPRNT: la impresora consulta al servidor con su URL secreta
+// ---------------------------------------------------------------------------
+
+/** Identidad con la que una impresora CloudPRNT reclama y cierra sus trabajos. */
+export const cloudprntDevice = (printerId: number) => `cloudprnt:${printerId}`;
+
+/** Hash del secreto de la URL: en la base solo se guarda esto. */
+export function hashCloudPrntToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** Secreto nuevo para la URL de una impresora (256 bits, hexadecimal). */
+export function newCloudPrntToken(): string {
+  return randomBytes(32).toString("hex");
+}
+
+export const CLOUDPRNT_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+
+export type CloudPrntPrinter = PrinterRecord;
+
+/** Impresora CloudPRNT activa de esa URL secreta, con su restaurante. */
+export async function findCloudPrntPrinter(
+  sql: Sql,
+  token: string,
+): Promise<{ printer: CloudPrntPrinter; restaurant: Restaurant } | null> {
+  if (!CLOUDPRNT_TOKEN_PATTERN.test(token)) return null;
+  const [row] = await sql<PrinterRow[]>`
+    SELECT id, restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
+           equipo_id, equipo_nombre, equipo_latido_at, cloudprnt_mac, cloudprnt_visto_at,
+           cloudprnt_estado
+    FROM   public.impresora
+    WHERE  cloudprnt_token_hash = ${hashCloudPrntToken(token)}
+      AND  tipo = 'cloudprnt' AND activa
+  `;
+  if (!row) return null;
+  const restaurant = await findRestaurantById(sql, row.restaurante_id);
+  if (!restaurant) return null;
+  return { printer: toPrinter(row), restaurant };
+}
+
+export const normalizeMac = (mac: string) => mac.trim().toLowerCase().replace(/-/g, ":");
+
+export type CloudPrntVisit =
+  | { readonly ok: true; readonly detected: boolean }
+  | { readonly ok: false; readonly reason: "mac_mismatch" };
+
+/**
+ * Anota que la impresora ha llamado. La primera MAC que llega queda fijada («detectada»): si luego
+ * llama otra distinta con el mismo secreto se rechaza (secreto copiado a otra impresora).
+ */
+export async function visitCloudPrnt(
+  sql: Sql,
+  printer: CloudPrntPrinter,
+  mac: string | null,
+  status: string | null,
+): Promise<CloudPrntVisit> {
+  const seen = mac ? normalizeMac(mac) : null;
+  if (printer.cloudprntMac && seen && normalizeMac(printer.cloudprntMac) !== seen) {
+    return { ok: false, reason: "mac_mismatch" };
+  }
+  const detected = printer.cloudprntMac === null && seen !== null;
+  try {
+    await sql`
+      UPDATE public.impresora
+      SET    cloudprnt_visto_at = now(),
+             cloudprnt_estado   = ${status ? status.slice(0, 80) : null},
+             cloudprnt_mac      = COALESCE(cloudprnt_mac, ${seen})
+      WHERE  id = ${printer.id}
+    `;
+  } catch (error) {
+    // Esa MAC ya es de otra impresora del sistema: no se puede repetir.
+    if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
+      return { ok: false, reason: "mac_mismatch" };
+    }
+    throw error;
+  }
+  return { ok: true, detected };
+}
+
+/** Primer trabajo de la impresora que se puede reclamar ya (pendiente o reclamado y vencido). */
+export async function nextCloudPrntJob(
+  sql: Sql,
+  restaurant: Restaurant,
+  printer: CloudPrntPrinter,
+  now: Date,
+): Promise<number | null> {
+  await materializeAutoPrints(sql, restaurant, now);
+  const [row] = await sql<{ id: number }[]>`
+    SELECT id FROM public.print_job
+    WHERE  impresora_id = ${printer.id} AND restaurante_id = ${restaurant.id}
+      AND  intentos < ${PRINT_MAX_ATTEMPTS}
+      AND  (estado = 'pendiente'
+            OR (estado = 'reclamado'
+                AND reclamado_at < now() - make_interval(secs => ${PRINT_CLAIM_TIMEOUT_SECONDS})))
+    ORDER  BY id
+    LIMIT  1
+  `;
+  return row?.id ?? null;
+}
+
+/** La impresora pide el contenido de un trabajo: se reclama (una sola vez a la vez) y se arma el ticket. */
+export async function claimCloudPrntJob(
+  sql: Sql,
+  restaurant: Restaurant,
+  printer: CloudPrntPrinter,
+  jobId: number,
+): Promise<JobTicket | null> {
+  const mode = parseOperationMode(
+    (await loadConfig(sql, restaurant.id)).get(CONFIG_KEY.OperationMode),
+  );
+  const [job] = await sql<ClaimedRow[]>`
+    UPDATE public.print_job
+    SET    estado = 'reclamado', reclamado_por = ${cloudprntDevice(printer.id)},
+           reclamado_at = now(), intentos = intentos + 1
+    WHERE  id = ${jobId} AND impresora_id = ${printer.id} AND restaurante_id = ${restaurant.id}
+      AND  intentos < ${PRINT_MAX_ATTEMPTS}
+      AND  (estado = 'pendiente'
+            OR (estado = 'reclamado'
+                AND (reclamado_por = ${cloudprntDevice(printer.id)}
+                     OR reclamado_at < now() - make_interval(secs => ${PRINT_CLAIM_TIMEOUT_SECONDS}))))
+    RETURNING id, pedido_id, comanda_id, linea_id, impresora_id, destino, tipo, copia_n
+  `;
+  if (!job) return null;
+  return buildTicket(sql, restaurant.id, job, printer, mode);
 }

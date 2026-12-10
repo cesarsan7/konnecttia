@@ -174,6 +174,15 @@ export const MODULE_HELP = {
         "Un navegador no puede buscar impresoras en la red: solo ve las del sistema donde se abre. Para imprimir sin diálogo, abre Chrome con --kiosk-printing.",
     },
     {
+      campo: "Impresora Star con CloudPRNT",
+      para: "Imprimir sin dejar un ordenador abierto: la impresora pregunta sola al servidor si hay tickets.",
+      como: "Crea la impresora con «Star con CloudPRNT» y copia la URL que se muestra (solo una vez) en la configuración CloudPRNT de la impresora. En su primera conexión queda «Detectada» con su MAC y esa URL solo vale para ella. Si la pierdes, genera una nueva con «Nueva URL».",
+      ejemplo:
+        "Una Star mC-Print3 en cocina con la URL configurada: al enviar una ronda, el ticket sale en unos segundos sin ningún navegador.",
+      cuidado:
+        "La impresora debe tener salida a internet y CloudPRNT activado. EasyOrder no puede buscar impresoras en tu red: es la impresora quien se anuncia. Las HioPOS SOL801 del TPV no se usan.",
+    },
+    {
       campo: "Al llegar / Al aceptar",
       para: "Decidir cuándo sale el ticket de un pedido nuevo.",
       como: "Solo se imprime una vez por pedido, aunque recargues el panel o se corte la conexión. Reimprimir es siempre manual y sale marcado COPIA.",

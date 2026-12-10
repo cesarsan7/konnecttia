@@ -54,6 +54,10 @@ export type Printer = {
   /** Equipo que imprime ahora (con señal de vida); null si nadie. */
   readonly equipo: { readonly id: string; readonly nombre: string | null } | null;
   readonly cloudprnt_mac: string | null;
+  readonly cloudprnt_visto_at: string | null;
+  readonly cloudprnt_estado: string | null;
+  /** CloudPRNT: la impresora ha llamado al servidor hace poco. */
+  readonly cloudprnt_conectada: boolean;
 };
 
 export type PrintingState = {

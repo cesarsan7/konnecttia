@@ -654,6 +654,25 @@ Migración 0052 (no se aplica sola en producción; ver el PR para los comandos d
 - Pendiente: cierre por varias cajas en un mismo local, descuentos por línea (hoy 0 en el resumen) y
   la integración con la API del TPV.
 
+### AK · Impresoras CloudPRNT (PR 3, sobre el PR 2)
+
+- Migración `0054`: `impresora.cloudprnt_token_hash` y `cloudprnt_estado` (rollback en la cabecera).
+- La impresora Star **llama sola** a `/cloudprnt/:token` (POST sondeo, GET contenido, DELETE
+  confirmación). Sin sesión de usuario: manda el secreto de la URL (solo se guarda su hash SHA-256) y
+  la MAC, que queda fijada en la primera llamada («Detectada»). Otra MAC con el mismo secreto: 404.
+- Reutiliza la cola `print_job` y su clave única anti-duplicado: un trabajo se reclama una vez a la
+  vez, un reintento no imprime dos veces, un error lo devuelve a la cola (5 intentos) y uno sin
+  confirmar vuelve a anunciarse a los 60 s.
+- Formato `text/vnd.star.markup` (negrita, tamaño, centrado, corte) con `text/plain` de reserva.
+  Texto transliterado a ASCII y sin corchetes: una nota de cliente no puede inyectar órdenes.
+- Panel: Ajustes → Impresoras → «Impresora Star con CloudPRNT». La URL se muestra una sola vez;
+  «Nueva URL» invalida la anterior. Estado: esperando primera conexión / conectada / sin señal.
+- No hay descubrimiento en la LAN: el servidor está en internet y no ve la red del local. La
+  impresora se anuncia sola. Un puente local (`print-bridge`) para impresoras ESC/POS por red
+  queda como opción futura.
+- **Sin validar con hardware**: probado con una impresora simulada. Falta probar con una Star real
+  (mC-Print3 / TSP143IV). Las HioPOS SOL801 no se usan (son del TPV) y no se asume que hablen CloudPRNT.
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia
