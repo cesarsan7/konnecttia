@@ -59,6 +59,12 @@ export const CONFIG_KEY = {
   SurchargeRules: "surcharge_rules",
   /** Pedidos anteriores que se muestran al buscar un teléfono (pedido manual, «Repetir»). */
   LookupOrdersLimit: "lookup_pedidos_limit",
+  /** Cómo convive EasyOrder con el TPV: `independiente` | `convive_tpv` (0052). Sin clave: independiente. */
+  OperationMode: "modo_operacion",
+  /** Segundos sin señal tras los que otro equipo toma el relevo de una impresora. Sin clave: 30. */
+  PrintRelaySeconds: "impresion_relevo_segundos",
+  /** Cuándo se imprime sola la comanda: `llegar` | `aceptar`. Sin clave: no se imprime sola. */
+  AutoPrintMoment: "impresion_automatica_momento",
   /** Minutos sin servir a partir de los que una mesa se marca en el plano. */
   TableWaitAlert: "mesa_aviso_espera_minutos",
   /** Minutos de ocupación a partir de los que una mesa se marca en el plano. */

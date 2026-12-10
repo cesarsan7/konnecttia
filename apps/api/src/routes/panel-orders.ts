@@ -1,5 +1,5 @@
 import { ALL_BRANCHES, can, canAccessBranch, PERMISSION } from "@konnecttia/access";
-import { FULFILLMENT, ORDER_STATUS } from "@konnecttia/domain";
+import { FULFILLMENT, ORDER_STATUS, operationRules, parseOperationMode } from "@konnecttia/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context";
@@ -144,6 +144,13 @@ export function registerManualOrderRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     const idempotencyKey = c.req.header(IDEMPOTENCY_HEADER) ?? "";
     if (!IDEMPOTENCY_PATTERN.test(idempotencyKey)) {
       return fail(c, 400, API_ERROR.IdempotencyKeyRequired, { header: IDEMPOTENCY_HEADER });
+    }
+    // Con el TPV conviviendo, el pedido manual lo toma el TPV: cada pedido se cobra en un solo sistema.
+    const operation = parseOperationMode(
+      (await loadConfig(deps.sql, restaurant.id)).get(CONFIG_KEY.OperationMode),
+    );
+    if (!operationRules(operation).manualOrders) {
+      return c.json({ error: "manual_orders_disabled" }, 409);
     }
     const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     const channel = manualChannel.safeParse(raw?.canal);

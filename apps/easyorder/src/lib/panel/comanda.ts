@@ -10,6 +10,10 @@ export type ComandaOptions = {
   readonly paper: PaperWidth;
   /** «cocina»: sin precios, letra grande. «cliente»: con precios y total. */
   readonly copia: "cocina" | "cliente";
+  /** Rótulos en la cabecera («COPIA», «PEDIDO DIGITAL»); la reimpresión manual siempre lleva COPIA. */
+  readonly rotulos?: readonly string[];
+  /** Leyenda al pie de la copia de cliente (modo con TPV: «No es factura…»). */
+  readonly leyenda?: string | null;
 };
 
 const esc = (value: unknown) =>
@@ -83,10 +87,13 @@ export function comandaHtml(order: PanelOrder, options: ComandaOptions): string 
   .box { border: 1pt solid #000; padding: 1mm 2mm; margin: 2mm 0; font-weight: 700; }
   .small { font-size: .85em; }
   .total { font-size: 1.2em; font-weight: 800; }
+  .badge { font-weight: 800; border: 1.5pt solid #000; padding: .6mm 2mm; margin: 1mm auto; display: block; width: fit-content; }
+  .legend { font-size: .8em; text-align: center; margin-top: 3mm; }
   .warn { font-weight: 800; text-align: center; border: 1.5pt solid #000; padding: 1mm; margin-top: 2mm; }
 </style></head>
 <body>
   <div class="center shop">${esc(options.restaurante)}${order.local_nombre ? ` · ${esc(order.local_nombre)}` : ""}</div>
+  ${(options.rotulos ?? []).map((label) => `<div class="badge">${esc(label)}</div>`).join("")}
   <div class="center code">${esc(order.pedido_codigo ?? `#${order.id}`)}</div>
   <div class="center"><span class="type">${esc(fulfillmentLine(order))}</span></div>
   <div class="center small">${esc(date)}${order.tiempo_estimado ? ` · ${esc(order.tiempo_estimado)}` : ""}</div>
@@ -107,6 +114,7 @@ export function comandaHtml(order: PanelOrder, options: ComandaOptions): string 
   <div class="small">${esc(paymentLabel(order.metodo_pago))}</div>`
   }
   ${pending ? '<div class="warn">PENDIENTE DE COBRO</div>' : ""}
+  ${options.leyenda && !kitchen ? `<div class="legend">${esc(options.leyenda)}</div>` : ""}
 </body></html>`;
 }
 

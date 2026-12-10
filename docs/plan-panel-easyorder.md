@@ -587,6 +587,50 @@ U y V están hechas; el resto solo está planificado y se implementa cuando el p
 - La migración 0031 permite desvincular la auditoría (único cambio permitido a sus filas).
 - El borrado también elimina los archivos de Storage (logo, fotos, justificantes y fotos de entrega), con mejor esfuerzo (hecho en #104).
 
+## Comandas por rondas e impresión en servidor (PR 1 de 3)
+
+Pedido de mesa con varias comandas, impresión desde el servidor y modo de operación por restaurante.
+Migración 0052 (no se aplica sola en producción; ver el PR para los comandos de staging).
+
+### AG · Pedido con varias comandas por rondas (MVP, módulo `tables`)
+
+- **Componente**: API (`panel-comandas.ts`, `repositories/comandas.ts`), panel (ventana de la mesa,
+  «Enviar a cocina», historial de rondas), `packages/domain/src/comandas.ts` (reglas puras).
+- **Reutiliza**: `placeOrder`/`priceOrder` (precios siempre en servidor), `occupyTable`, meseros,
+  `auditoria`, rol mesero y permisos existentes. La ronda 1 crea el pedido igual que el pedido manual.
+- **Tablas**: nuevas `pedido_comanda`, `pedido_linea`, `impresora`, `print_job`, `pedido_pasado_tpv`;
+  nueva columna `menu_category.destino` (`barra`|`cocina`). `pedidos.items` se sigue rellenando
+  (n8n y el seguimiento lo leen).
+- **Regla**: una cuenta (pedido) por mesa; cada «Enviar» es una comanda con un ticket por destino.
+  Una línea enviada no se borra: se anula con motivo y sale un ticket de ANULACIÓN. Comandas y
+  líneas no se editan ni se borran (triggers). Reenviar la misma ronda (doble toque) no duplica.
+- **Riesgo**: la mesa pasa a una sola cuenta con rondas (antes cada «Añadir pedido» era otro pedido).
+  Los pedidos antiguos siguen igual y separados. El flujo de La Isla (recogida/reparto) no cambia.
+- `tiempo` por línea queda en la tabla (nullable) para un futuro «marchar segundo»; sin interfaz aún.
+
+### AH · Impresoras por destino y cola en servidor (MVP)
+
+- Varias impresoras por local y destino; el navegador titular imprime (señal de vida + relevo
+  configurable con `impresion_relevo_segundos`, 30 s por defecto). Un equipo no puede quitar la
+  impresora a otro que sigue dando señal.
+- `print_job` con clave única (pedido, comanda, destino, impresora, tipo, línea, copia): recargar,
+  reconectar el tiempo real o pasar de «al llegar» a «al aceptar» no reimprime. La reimpresión es
+  manual y sale COPIA.
+- La impresión automática de pedidos nuevos pasa del navegador (localStorage) al servidor; también
+  cubre los pedidos creados por n8n. Si hay impresoras activas, el navegador deja de imprimir solo.
+- Un navegador no puede buscar impresoras en la red ni abrir el puerto 9100. CloudPRNT (la
+  impresora se anuncia sola) llega en el PR 3; un puente local queda como opción futura.
+
+### AI · Modo de operación por restaurante (MVP)
+
+- `restaurante_config.modo_operacion`: `independiente` (por defecto) o `convive_tpv`.
+- `convive_tpv`: se desactivan los pedidos manuales y las rondas (la API responde 409); solo se
+  imprimen web, QR y WhatsApp, con «PEDIDO DIGITAL», origen y código E-xxxx. La copia de cliente lleva
+  «No es factura; el ticket fiscal lo emite el establecimiento» y nunca serie fiscal.
+- «Pasado al TPV» por pedido digital (quién, cuándo, referencia opcional) y lista de pendientes en
+  Pedidos. Diseñado para una futura integración con la API del TPV; no implementada.
+- El canal `qr` aún no existe como canal de pedido; la regla ya lo contempla.
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia

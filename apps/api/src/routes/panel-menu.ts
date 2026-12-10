@@ -1,5 +1,5 @@
 import { ALL_BRANCHES, canAccessBranch, PERMISSION } from "@konnecttia/access";
-import { ALLERGENS } from "@konnecttia/domain";
+import { ALLERGENS, PRINT_DESTINATIONS } from "@konnecttia/domain";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { TransactionSql } from "postgres";
@@ -46,9 +46,15 @@ const imageUrl = z
   .refine((value) => value.startsWith("https://"), "https")
   .nullable();
 
-const categoryCreate = z.object({ nombre: name(100), activa: z.boolean().default(true) });
+/** Puesto de preparación de la categoría: cada ronda genera un ticket por destino (0052). */
+const destination = z.enum(PRINT_DESTINATIONS as [string, ...string[]]);
+const categoryCreate = z.object({
+  nombre: name(100),
+  activa: z.boolean().default(true),
+  destino: destination.default("cocina"),
+});
 const categoryUpdate = z
-  .object({ nombre: name(100), activa: z.boolean() })
+  .object({ nombre: name(100), activa: z.boolean(), destino: destination })
   .partial()
   .refine((body) => Object.keys(body).length > 0);
 
@@ -201,9 +207,9 @@ export function registerMenuRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     const restauranteId = c.get("restaurant").id;
     try {
       const [row] = await sql<{ id: number }[]>`
-        INSERT INTO public.menu_category (name, is_active, sort_order, restaurante_id)
+        INSERT INTO public.menu_category (name, is_active, sort_order, restaurante_id, destino)
         SELECT ${body.nombre}, ${body.activa},
-               COALESCE(max(sort_order), 0) + 1, ${restauranteId}
+               COALESCE(max(sort_order), 0) + 1, ${restauranteId}, ${body.destino}
         FROM   public.menu_category WHERE restaurante_id = ${restauranteId}
         RETURNING menu_category_id AS id
       `;
@@ -229,6 +235,7 @@ export function registerMenuRoutes(app: Hono<AppEnv>, deps: AppDeps) {
           UPDATE public.menu_category
           SET    name       = COALESCE(${body.nombre ?? null}, name),
                  is_active  = COALESCE(${body.activa ?? null}::boolean, is_active),
+                 destino    = COALESCE(${body.destino ?? null}, destino),
                  updated_at = now()
           WHERE  menu_category_id = ${categoryId} AND restaurante_id = ${c.get("restaurant").id}
         `;
