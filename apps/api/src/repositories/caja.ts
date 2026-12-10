@@ -3,13 +3,13 @@ import {
   type CloseType,
   type CobroRow,
   cashDiscrepancy,
-  DIGITAL_CHANNELS,
   expectedCash,
   summarizeCobros,
   taxBreakdown,
 } from "@konnecttia/domain";
 import type { TransactionSql } from "postgres";
 import type { Sql } from "../lib/db";
+import { operationRulesOf } from "./operation";
 import { CONFIG_KEY, loadConfig, type Restaurant } from "./restaurants";
 
 type Tx = TransactionSql<{ bigint: number }>;
@@ -873,6 +873,7 @@ export async function digitalSummary(
   restaurant: Pick<Restaurant, "id">,
   input: { readonly branchId: number; readonly from: Date; readonly to: Date },
 ): Promise<DigitalSummary> {
+  const tpvChannels = operationRulesOf(await loadConfig(sql as Sql, restaurant.id)).tpvChannels;
   const rows = await sql<
     {
       id: number;
@@ -893,7 +894,7 @@ export async function digitalSummary(
     FROM   public.pedidos p
     LEFT   JOIN public.pedido_pasado_tpv t ON t.pedido_id = p.id
     WHERE  p.restaurante_id = ${restaurant.id} AND p.sucursal_id = ${input.branchId}
-      AND  p.canal IN ${sql([...DIGITAL_CHANNELS])}
+      AND  p.canal IN ${sql([...tpvChannels])}
       AND  p.estado NOT IN ('en_curso')
       AND  p.created_at >= ${input.from} AND p.created_at < ${input.to}
     ORDER  BY p.created_at, p.id

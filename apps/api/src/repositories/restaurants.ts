@@ -61,6 +61,8 @@ export const CONFIG_KEY = {
   LookupOrdersLimit: "lookup_pedidos_limit",
   /** Cómo convive EasyOrder con el TPV: `independiente` | `convive_tpv` (0052). Sin clave: independiente. */
   OperationMode: "modo_operacion",
+  /** Con `convive_tpv`: permite tomar pedidos de mesa (y rondas) con EasyOrder: `true` | `false` (0055). */
+  TableOrdersWithPos: "mesa_en_convive_tpv",
   /** Segundos sin señal tras los que otro equipo toma el relevo de una impresora. Sin clave: 30. */
   PrintRelaySeconds: "impresion_relevo_segundos",
   /** Cuándo se imprime sola la comanda: `llegar` | `aceptar`. Sin clave: no se imprime sola. */

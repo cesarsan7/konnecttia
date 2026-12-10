@@ -52,7 +52,10 @@ export type NewOrder = {
   /** Ubicación del cliente (solo reparto) y distancia al local que despacha. */
   readonly customerPoint: { readonly lat: number; readonly lng: number } | null;
   readonly distanciaKm: number | null;
-  readonly metodoPago: string;
+  /** `null` = se elige al cobrar (cuenta de mesa). */
+  readonly metodoPago: string | null;
+  /** Estado de pago cuando no hay método: `pendiente` (se cobra en EasyOrder) o `no_aplica` (lo cobra el TPV). */
+  readonly sinMetodoPago?: "pendiente" | "no_aplica";
   readonly tiempoEstimado: string | null;
   readonly notas: string | null;
   /** Email para avisar del pedido (obligatorio en el checkout web). */
@@ -162,9 +165,14 @@ export async function createOrder(sql: Sql, order: NewOrder): Promise<CreatedOrd
       nota: `${surcharge.label}: ${centsToEuros(surcharge.amountCents).toFixed(2)} €`,
     })),
   ];
-  const estadoPago = DEFERRED_PAYMENT_METHODS.has(order.metodoPago)
-    ? PAYMENT_STATUS.Pending
-    : PAYMENT_STATUS.NotApplicable;
+  const estadoPago =
+    order.metodoPago === null
+      ? order.sinMetodoPago === "no_aplica"
+        ? PAYMENT_STATUS.NotApplicable
+        : PAYMENT_STATUS.Pending
+      : DEFERRED_PAYMENT_METHODS.has(order.metodoPago)
+        ? PAYMENT_STATUS.Pending
+        : PAYMENT_STATUS.NotApplicable;
 
   try {
     return await sql.begin(async (tx) => {

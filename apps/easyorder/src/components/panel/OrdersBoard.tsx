@@ -33,6 +33,7 @@ import { FirstSteps } from "./orders/FirstSteps";
 import { ManualOrder } from "./orders/ManualOrder";
 import { OrderCard } from "./orders/OrderCard";
 import { OrdersTable } from "./orders/OrdersTable";
+import { PayMethodDialog } from "./orders/PayMethodDialog";
 import { PrintSettingsDialog } from "./orders/PrintSettingsDialog";
 import { TpvPending } from "./orders/TpvPending";
 import { usePanel } from "./PanelProvider";
@@ -63,6 +64,7 @@ export function OrdersBoard() {
   const [offline, setOffline] = useState(false);
   const [stream, setStream] = useState<StreamState>("conectando");
   const [pending, setPending] = useState<ReadonlySet<number>>(new Set());
+  const [payFor, setPayFor] = useState<PanelOrder | null>(null);
   const [fresh, setFresh] = useState<ReadonlySet<number>>(new Set());
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [cancelling, setCancelling] = useState<PanelOrder | null>(null);
@@ -278,11 +280,17 @@ export function OrdersBoard() {
     document.title = newCount > 0 ? `(${newCount}) Nuevos · ${name}` : `Pedidos · ${name}`;
   }, [newCount, access.restaurante.nombre]);
 
-  async function run(order: PanelOrder, action: OrderAction | { kind: "cancel" }) {
+  async function run(order: PanelOrder, action: OrderAction | { kind: "cancel" }, method?: string) {
+    // Cuenta de mesa pedida sin método de pago: se pregunta con qué se cobra.
+    if (action.kind === "payment" && order.metodo_pago === null && !method) {
+      setPayFor(order);
+      return;
+    }
+    setPayFor(null);
     setPending((current) => new Set(current).add(order.id));
     const result =
       action.kind === "payment"
-        ? await api.confirmPayment(slug, order.id)
+        ? await api.confirmPayment(slug, order.id, method)
         : await api.changeStatus(
             slug,
             order.id,
@@ -429,6 +437,15 @@ export function OrdersBoard() {
           ) : null}
         </div>
       </header>
+      {payFor ? (
+        <PayMethodDialog
+          label={payFor.pedido_codigo ?? `#${payFor.id}`}
+          onPick={(method) =>
+            void run(payFor, { kind: "payment", label: "Confirmar cobro" }, method)
+          }
+          onClose={() => setPayFor(null)}
+        />
+      ) : null}
       {convive ? <TpvPending refreshKey={orders?.length ?? 0} /> : null}
 
       <FirstSteps />

@@ -119,6 +119,30 @@ export function PrintersSection({
             </label>
           ))}
         </fieldset>
+        {state.modo_operacion === "convive_tpv" ? (
+          <label className="k-printers-mode">
+            <input
+              type="checkbox"
+              checked={state.mesa_en_convive_tpv}
+              disabled={!editable}
+              onChange={(event) =>
+                void run(
+                  () => api.changePrinting(slug, { mesa_en_convive_tpv: event.target.checked }),
+                  event.target.checked
+                    ? "Mesa con EasyOrder activada."
+                    : "Mesa con EasyOrder desactivada.",
+                )
+              }
+            />
+            <span>
+              <strong>Tomar los pedidos de mesa con EasyOrder</strong>
+              <span className="k-muted k-small k-block">
+                El mesero (o el cliente en la mesa) pide en EasyOrder y las comandas salen en cocina
+                y barra. La cuenta se cobra en el TPV: los pedidos aparecen en «Pasado al TPV».
+              </span>
+            </span>
+          </label>
+        ) : null}
         <fieldset className="k-fieldset k-fieldset-flat">
           <legend className="k-field-label">Imprimir los pedidos nuevos…</legend>
           <div className="k-segment k-segment-sm">

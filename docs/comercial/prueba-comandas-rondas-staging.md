@@ -48,3 +48,21 @@ Ajustes → Impresoras → **Convive con mi TPV**.
 ## Qué apuntar si falla
 
 Hora, restaurante de staging, modo elegido, paso y una foto de la pantalla o del ticket.
+
+## Escenario 3 · Cobrar al final y mesa con EasyOrder aunque haya TPV
+
+**Cobrar al final (modo EasyOrder lleva los pedidos y el cobro)**
+
+1. Mesas → una mesa → «Nuevo pedido». Esperado: el pago dice **«Se cobra al final»** y se puede enviar sin elegir método.
+2. Envía dos rondas. Esperado: sale la comanda y la cuenta queda «cobro pendiente».
+3. Intenta marcarla entregada sin cobrar. Esperado: no deja.
+4. «Confirmar cobro». Esperado: pregunta con qué paga; elige Tarjeta. La cuenta queda pagada y el cobro entra en Caja como tarjeta.
+
+**Mesa con el TPV (modo Convive con mi TPV)**
+
+1. Ajustes → Impresoras → «Tomar los pedidos de mesa con EasyOrder». Esperado: aparece solo en modo convive.
+2. Con la opción apagada: en Mesas no hay «Nuevo pedido» (la mesa se toma en el TPV).
+3. Enciéndela y envía una ronda desde una mesa. Esperado: sale la comanda en cocina/barra y **no** pide método de pago.
+4. Pedidos → «Pasado al TPV». Esperado: la cuenta está en pendientes; márcala al teclearla en el TPV.
+5. Caja → «Cierre de pedidos digitales». Esperado: incluye la cuenta de la mesa.
+6. «Nuevo pedido» de teléfono o mostrador sigue desactivado.

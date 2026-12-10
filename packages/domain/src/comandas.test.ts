@@ -196,5 +196,16 @@ describe("modo de operación", () => {
     for (const channel of ["telefono", "mostrador", null]) {
       expect(printsChannel(OPERATION_MODE.WithPos, channel)).toBe(false);
     }
+    expect(rules.tableOrders).toBe(false);
+    expect(rules.tpvChannels).toEqual(["web", "qr", "whatsapp"]);
+  });
+
+  it("convive_tpv con la mesa activada: mesa y rondas con EasyOrder, la cuenta se pasa al TPV", () => {
+    const rules = operationRules(OPERATION_MODE.WithPos, true);
+    expect(rules).toMatchObject({ manualOrders: false, tableOrders: true, passToPos: true });
+    expect(rules.tpvChannels).toEqual(["web", "qr", "whatsapp", "mostrador"]);
+    // Al llegar solo se imprimen solos los digitales: las rondas de mesa se imprimen al enviarlas.
+    expect(printsChannel(OPERATION_MODE.WithPos, "mostrador")).toBe(false);
+    expect(operationRules(OPERATION_MODE.Independent).tableOrders).toBe(true);
   });
 });

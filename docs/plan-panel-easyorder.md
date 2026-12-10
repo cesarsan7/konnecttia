@@ -673,6 +673,19 @@ Migración 0052 (no se aplica sola en producción; ver el PR para los comandos d
 - **Sin validar con hardware**: probado con una impresora simulada. Falta probar con una Star real
   (mC-Print3 / TSP143IV). Las HioPOS SOL801 no se usan (son del TPV) y no se asume que hablen CloudPRNT.
 
+### AL · Cobro al final en mesa y mesa con EasyOrder aunque haya TPV (PR 4)
+
+- **Método de pago opcional en mesa** (pedido de mesa y rondas): el pedido queda con `metodo_pago`
+  NULL y `estado_pago` «pendiente» (por cobrar, no se puede entregar). `PATCH /orders/:id/pago`
+  acepta `metodo_pago` y lo guarda al cobrar (un método ya guardado no se pisa); el cobro entra en
+  `pedido_cobro` con ese método. Teléfono, mostrador y la web siguen exigiéndolo.
+- **`mesa_en_convive_tpv`** (migración `0055`, solo documenta la clave): con `convive_tpv` permite
+  pedidos de mesa y rondas con EasyOrder. La cuenta la cobra el TPV: `estado_pago` = «no_aplica», no
+  se pide método, los pedidos entran en «Pasado al TPV» y en el cierre de pedidos digitales (canal
+  `mostrador`). Teléfono y mostrador siguen desactivados. Se activa en Ajustes → Impresoras.
+- Reglas en `operationRules(mode, tableOrdersWithPos)`: nuevos `tableOrders` y `tpvChannels`.
+- Pedido de mesa del cliente (QR) sin cambios: sigue por el flujo público.
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia
