@@ -195,6 +195,52 @@ export const MODULE_HELP = {
       como: "Sale una copia marcada COPIA. No crea otra comanda ni cambia la cuenta.",
     },
   ],
+  caja: [
+    {
+      campo: "Turno y fondo",
+      para: "Empezar el turno con el dinero que hay en la caja, para poder cuadrarla al cerrar.",
+      como: "Abre el turno con el fondo (el cambio que ya hay) y, si aplica, la fianza. Solo puede haber un turno abierto por local; los cobros en efectivo, tarjeta, Bizum o transferencia se anotan en él.",
+      ejemplo:
+        "Turno de mañana: fondo de 100,00 €. A las 16:00 se cierra y entra el turno de tarde con su propio fondo.",
+    },
+    {
+      campo: "Entradas y salidas",
+      para: "Dejar constancia del dinero que entra o sale de la caja sin ser una venta.",
+      como: "Cada movimiento lleva importe y motivo, y queda a nombre de quien lo anota. No se edita ni se borra: si te equivocas, anota el movimiento contrario.",
+      ejemplo:
+        "Salida de 8,00 € «Hielo» pagada al proveedor; entrada de 50,00 € «Cambio del banco».",
+    },
+    {
+      campo: "Cerrar caja a ciegas",
+      para: "Que quien cuenta el dinero no sepa cuánto «debería» haber, para evitar ajustar el conteo.",
+      como: "Mientras el turno está abierto no se muestra el efectivo esperado. Al cerrar, escribes el efectivo contado y entonces ves el esperado y el descuadre.",
+      ejemplo:
+        "Cuentas 312,40 €; el esperado era 312,90 €: descuadre de -0,50 €, que queda guardado en el cierre.",
+      cuidado:
+        "El cierre tiene número propio (T-000001) y no se puede editar ni borrar. Es un CIERRE OPERATIVO - SIN VALOR FISCAL: no es una factura ni sustituye al cierre fiscal del TPV.",
+    },
+    {
+      campo: "Cierre del día",
+      para: "Sumar todos los turnos de un día de un local en un solo informe.",
+      como: "Solo se puede hacer cuando no queda ningún turno abierto, y una sola vez por local y día. Suma los turnos cerrados y los cobros que no tuvieron turno.",
+      ejemplo:
+        "Turnos de mañana y tarde cerrados: el cierre del día (D-000001) da el total de ventas por método de pago.",
+    },
+    {
+      campo: "Impuesto del resumen",
+      para: "Ver en el cierre cuánto de las ventas es base y cuánto es impuesto.",
+      como: "Se configura el nombre y el porcentaje (por defecto IGIC 7%). Se calcula sobre precios con impuesto incluido y es solo informativo.",
+      ejemplo: "Ventas de 35,00 € con IGIC 7%: base 32,71 € y cuota 2,29 €.",
+    },
+    {
+      campo: "Cierre de pedidos digitales",
+      para: "Locales que cobran en su propio TPV: cuadrar solo lo que entró por web, QR o WhatsApp.",
+      como: "Muestra los pedidos digitales del periodo por método de pago, cuáles ya se pasaron al TPV y cuáles faltan, y permite exportar a CSV.",
+      ejemplo:
+        "Al final del día quedan 2 pedidos web sin pasar al TPV: se ven con su importe para teclearlos antes de cerrar.",
+      cuidado: "No es la caja principal: el cobro y el ticket fiscal son del TPV.",
+    },
+  ],
   comanda: [
     {
       campo: "Papel (58 / 80 mm)",

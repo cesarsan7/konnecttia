@@ -65,6 +65,8 @@ export const CONFIG_KEY = {
   PrintRelaySeconds: "impresion_relevo_segundos",
   /** Cuándo se imprime sola la comanda: `llegar` | `aceptar`. Sin clave: no se imprime sola. */
   AutoPrintMoment: "impresion_automatica_momento",
+  CloseTaxName: "cierre_impuesto_nombre",
+  CloseTaxRate: "cierre_impuesto_porcentaje",
   /** Minutos sin servir a partir de los que una mesa se marca en el plano. */
   TableWaitAlert: "mesa_aviso_espera_minutos",
   /** Minutos de ocupación a partir de los que una mesa se marca en el plano. */
