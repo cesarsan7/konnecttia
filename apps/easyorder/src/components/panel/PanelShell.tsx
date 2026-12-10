@@ -25,6 +25,9 @@ export const PERMISSION = {
   OrdersCreate: "orders.create",
   OrdersUpdate: "orders.update",
   OrdersCancel: "orders.cancel",
+  CashView: "cash.view",
+  CashOperate: "cash.operate",
+  CashClose: "cash.close",
   AnalyticsView: "analytics.view",
   MenuView: "menu.view",
   MenuCreate: "menu.create",
@@ -225,6 +228,7 @@ export function PanelShell({ children }: { readonly children: ReactNode }) {
       permission: PERMISSION.TablesView,
       upsellModule: "tables",
     },
+    { href: `${base}/caja`, label: "Caja", icon: "cash", permission: PERMISSION.CashView },
     {
       href: `${base}/clientes`,
       label: "Clientes",

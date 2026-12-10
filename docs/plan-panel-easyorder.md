@@ -631,6 +631,29 @@ Migración 0052 (no se aplica sola en producción; ver el PR para los comandos d
   Pedidos. Diseñado para una futura integración con la API del TPV; no implementada.
 - El canal `qr` aún no existe como canal de pedido; la regla ya lo contempla.
 
+### AJ · Cierre de caja operativo (PR 2, sobre el PR 1)
+
+- **Sin valor fiscal**: el cierre se rotula «CIERRE OPERATIVO - SIN VALOR FISCAL», tiene numeración
+  propia (T-000001 turno, D-000001 día, P-000001 digital) y nunca serie fiscal ni Z fiscal.
+- Migración `0053`: `caja`, `caja_turno`, `caja_movimiento`, `pedido_cobro` (libro de cobros y
+  devoluciones), `cierre_caja_contador`, `cierre_caja`, permisos `cash.view|operate|close` y la
+  configuración `cierre_impuesto_nombre|porcentaje` (IGIC 7 % por defecto, configurable).
+- `pedido_cobro` lo rellena un trigger sobre `pedidos` (pagado, o `no_aplica` + entregado). Una
+  cancelación o una bajada de total anota una devolución; nada se edita ni se borra. Un pedido ya
+  cobrado antes de la migración no genera cobros nuevos al tocarlo.
+- Cierres, cobros, movimientos y turnos cerrados son inmutables (triggers). Una corrección es un
+  movimiento nuevo.
+- El cajero declara el efectivo antes de ver el esperado y el descuadre (a ciegas). Esperado =
+  fondo + fianza + ventas en efectivo + entradas − salidas.
+- Cierre del día: uno por local y fecha; exige que no queden turnos abiertos; suma los turnos
+  cerrados y los cobros sin turno.
+- Modo `convive_tpv`: sin turnos ni cierre de día. «Cierre de pedidos digitales»: concilia solo web,
+  QR y WhatsApp por método de pago, muestra cuáles faltan por pasar al TPV y exporta CSV.
+- Rutas: `/:slug/caja`, `/caja/impuesto`, `/caja/turnos`, `/caja/turnos/:id/movimientos|cierre`,
+  `/caja/dia`, `/caja/cierres[/:id]`, `/caja/digital`. Web: página `Caja` con ayuda y ticket Z.
+- Pendiente: cierre por varias cajas en un mismo local, descuentos por línea (hoy 0 en el resumen) y
+  la integración con la API del TPV.
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia

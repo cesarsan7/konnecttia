@@ -6,6 +6,7 @@ import type { SupportAccess } from "../interno/types";
 import type { ApiErrorBody } from "../types";
 import type { ActivityPeople, DriverActivity, OrderTrace, WaiterActivity } from "./activity";
 import type { Billing } from "./billing";
+import type { CashClose, CashState, CloseListItem, CloseType, DigitalSummary } from "./cash";
 import type { CustomerDetail, CustomerList } from "./customers";
 import type { DeliveryPhotoMode, OrderDeliveryPhotos } from "./delivery-photo";
 import type { Delivery, Driver } from "./drivers";
@@ -204,6 +205,56 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
         ok,
         ...(error ? { error } : {}),
       }),
+    cash: (slug: string) => request<CashState>(panel(slug, "/caja")),
+    openShift: (
+      slug: string,
+      body: { sucursal_id: number; fondo_centimos: number; fianza_centimos: number },
+    ) => send<{ id: number }>(slug, "/caja/turnos", "POST", body),
+    cashMovement: (
+      slug: string,
+      shiftId: number,
+      body: { tipo: "entrada" | "salida"; importe_centimos: number; motivo: string },
+    ) => send<{ id: number }>(slug, `/caja/turnos/${shiftId}/movimientos`, "POST", body),
+    closeShift: (slug: string, shiftId: number, declaredCents: number) =>
+      send<CashClose>(slug, `/caja/turnos/${shiftId}/cierre`, "POST", {
+        efectivo_declarado_centimos: declaredCents,
+      }),
+    closeDay: (slug: string, branchId: number, date: string) =>
+      send<CashClose>(slug, "/caja/dia", "POST", { sucursal_id: branchId, fecha: date }),
+    closes: (slug: string, type?: CloseType) =>
+      request<{ cierres: CloseListItem[]; hay_mas: boolean }>(
+        panel(slug, `/caja/cierres${type ? `?tipo=${type}` : ""}`),
+      ),
+    close: (slug: string, id: number) => request<CashClose>(panel(slug, `/caja/cierres/${id}`)),
+    /** CSV de un cierre o del resumen digital (`path` relativo a /caja), con el token de la sesión. */
+    cashCsv: async (slug: string, path: string): Promise<Blob | null> => {
+      const token = await getToken();
+      if (!token) return null;
+      try {
+        const response = await fetch(`${base}${panel(slug, `/caja${path}`)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        return response.ok ? await response.blob() : null;
+      } catch {
+        return null;
+      }
+    },
+    digitalSummary: (slug: string, branchId: number, from: string, to: string) =>
+      request<DigitalSummary>(
+        panel(
+          slug,
+          `/caja/digital?${new URLSearchParams({ local: String(branchId), desde: from, hasta: to })}`,
+        ),
+      ),
+    closeDigital: (slug: string, branchId: number, from: string, to: string) =>
+      send<CashClose>(slug, "/caja/digital", "POST", {
+        sucursal_id: branchId,
+        desde: from,
+        hasta: to,
+      }),
+    changeTax: (slug: string, body: { nombre: string; porcentaje: number }) =>
+      send<{ ok: boolean }>(slug, "/caja/impuesto", "PUT", body),
     tpvPending: (slug: string) =>
       request<{ pendientes: TpvPending[] }>(panel(slug, "/tpv/pendientes")),
     passToTpv: (slug: string, orderId: number, referencia?: string) =>

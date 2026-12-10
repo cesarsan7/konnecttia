@@ -17,6 +17,7 @@ import { loadPlatformConfig, loadTrial } from "../repositories/trial";
 import { registerActivityRoutes } from "./panel-activity";
 import { registerAgentSettingsRoutes } from "./panel-agent-settings";
 import { registerBillingRoutes } from "./panel-billing";
+import { registerCashRoutes } from "./panel-cash";
 import { registerComandaRoutes } from "./panel-comandas";
 import { registerCustomerRoutes } from "./panel-customers";
 import { registerDeliveryRoutes } from "./panel-delivery";
@@ -101,6 +102,7 @@ export function panelRoutes(deps: AppDeps) {
   registerActivityRoutes(app, deps);
   registerTableRoutes(app, deps);
   registerComandaRoutes(app, deps);
+  registerCashRoutes(app, deps);
   registerPrintingRoutes(app, deps);
   registerBillingRoutes(app, deps);
   registerPushRoutes(app, deps);

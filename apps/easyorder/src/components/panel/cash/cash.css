@@ -1,0 +1,52 @@
+.k-cash-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.k-cash-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.k-cash-row .k-field {
+  min-width: 140px;
+}
+
+.k-cash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.k-cash-table th,
+.k-cash-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--k-line, #e5e5e5);
+}
+
+.k-cash-table td.num,
+.k-cash-table th.num {
+  text-align: right;
+}
+
+.k-cash-legend {
+  margin: 0;
+  padding: 8px 12px;
+  font-weight: 700;
+  text-align: center;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+}
+
+.k-cash-diff-bad {
+  color: var(--k-danger, #b42318);
+  font-weight: 700;
+}
+
+.k-cash-diff-ok {
+  color: var(--k-ok, #067647);
+  font-weight: 700;
+}

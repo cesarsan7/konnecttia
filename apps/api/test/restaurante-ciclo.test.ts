@@ -150,6 +150,8 @@ describe.skipIf(!TEST_DATABASE_URL)("borrar y clonar restaurantes desde /interno
         SELECT config_key FROM public.restaurante_config WHERE restaurante_id = ${id}`;
       // Lo clonado más los valores iniciales con los que nace todo restaurante (0051).
       expect(config.map((row) => row.config_key).sort()).toEqual([
+        "cierre_impuesto_nombre",
+        "cierre_impuesto_porcentaje",
         "modo_ocupado_duracion_minutos",
         "modo_ocupado_opciones",
         "pickup_eta_minutes",
