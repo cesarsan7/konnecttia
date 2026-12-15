@@ -686,6 +686,13 @@ Migración 0052 (no se aplica sola en producción; ver el PR para los comandos d
 - Reglas en `operationRules(mode, tableOrdersWithPos)`: nuevos `tableOrders` y `tpvChannels`.
 - Pedido de mesa del cliente (QR) sin cambios: sigue por el flujo público.
 
+### AM · Transportes de impresión intercambiables y ESC/POS (PR 5, fase 1)
+
+- `lib/ticket-rows.ts` separa el contenido del ticket de su codificación; CloudPRNT sigue igual.
+- `lib/escpos.ts` genera ESC/POS en CP858 (`€`, tildes, `ñ`), con limpieza de órdenes de control.
+- El transporte sigue siendo `impresora.tipo`: sin migración. `sunmi_cloud` llega en la fase 2.
+- Pendiente: cuenta de socio de Sunmi (APP_ID/APP_KEY), documentación vigente de su API y una NT311.
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia
