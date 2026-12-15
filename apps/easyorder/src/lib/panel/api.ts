@@ -181,7 +181,11 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
     printing: (slug: string) => request<PrintingState>(panel(slug, "/impresion")),
     changePrinting: (
       slug: string,
-      body: { modo_operacion?: OperationMode; impresion_automatica_momento?: "llegar" | "aceptar" },
+      body: {
+        modo_operacion?: OperationMode;
+        impresion_automatica_momento?: "llegar" | "aceptar";
+        mesa_en_convive_tpv?: boolean;
+      },
     ) => send<{ ok: boolean }>(slug, "/impresion", "PATCH", body),
     /** Impresoras: `path` relativo a /impresoras (vacío, «/12», «/12/equipo»). */
     printerChange: (
@@ -426,10 +430,11 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
         method: "PATCH",
         body: JSON.stringify({ estado }),
       }),
-    confirmPayment: (slug: string, orderId: number) =>
+    /** `method`: solo si el pedido se hizo sin método de pago (cuenta de mesa): se elige al cobrar. */
+    confirmPayment: (slug: string, orderId: number, method?: string) =>
       request<{ id: number; estado: string }>(panel(slug, `/orders/${orderId}/pago`), {
         method: "PATCH",
-        body: JSON.stringify({ estado_pago: "pagado" }),
+        body: JSON.stringify({ estado_pago: "pagado", ...(method ? { metodo_pago: method } : {}) }),
       }),
     /** URLs firmadas (de corta duración) de los justificantes de pago de un pedido. */
     orderProofs: (slug: string, orderId: number) =>

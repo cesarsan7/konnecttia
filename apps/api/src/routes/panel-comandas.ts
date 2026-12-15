@@ -1,10 +1,5 @@
 import { can, canAccessBranch, PERMISSION } from "@konnecttia/access";
-import {
-  isPrintDestination,
-  ORDER_STATUS,
-  operationRules,
-  parseOperationMode,
-} from "@konnecttia/domain";
+import { isPrintDestination, ORDER_STATUS } from "@konnecttia/domain";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context";
@@ -12,6 +7,7 @@ import { API_ERROR, fail } from "../lib/http";
 import { requirePermission } from "../middleware/auth";
 import { audit } from "../repositories/access";
 import { ROUND_ERROR, reprintComanda, sendRound, voidLine } from "../repositories/comandas";
+import { operationRulesOf } from "../repositories/operation";
 import { CONFIG_KEY, loadConfig } from "../repositories/restaurants";
 import { occupyTable } from "./panel-tables";
 import { resolveWaiter } from "./panel-waiters";
@@ -31,7 +27,8 @@ const positiveInt = z.number().int().positive();
 
 const roundSchema = z.object({
   mesero_id: positiveInt.nullable().optional(),
-  metodo_pago: z.string().trim().min(1).max(40),
+  /** Opcional: la cuenta de mesa suele cobrarse al final. */
+  metodo_pago: z.string().trim().min(1).max(40).optional(),
   lineas: z
     .array(
       z.object({
@@ -130,7 +127,7 @@ export function registerComandaRoutes(app: Hono<AppEnv>, deps: AppDeps) {
         waiterId: waiter.id,
         actor: user.userId,
         idempotencyKey: key,
-        metodoPago: parsed.data.metodo_pago,
+        metodoPago: parsed.data.metodo_pago ?? null,
         nombre: table.nombre,
         nombreMesa: table.nombre,
         branchAllowed: (branchId) => canAccessBranch(access, branchId),
@@ -349,7 +346,7 @@ export function registerComandaRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       const parsed = passToPosSchema.safeParse(await c.req.json().catch(() => ({})));
       if (id === null || !parsed.success) return fail(c, 400, API_ERROR.InvalidBody);
       const config = await loadConfig(sql, restaurant.id);
-      if (!operationRules(parseOperationMode(config.get(CONFIG_KEY.OperationMode))).passToPos) {
+      if (!operationRulesOf(config).passToPos) {
         return c.json({ error: "pos_mode_disabled" }, 409);
       }
       const [order] = await sql<{ sucursal_id: number | null; estado: string }[]>`
@@ -381,6 +378,7 @@ export function registerComandaRoutes(app: Hono<AppEnv>, deps: AppDeps) {
   app.get("/:slug/tpv/pendientes", requirePermission(deps, PERMISSION.OrdersView), async (c) => {
     const restaurant = c.get("restaurant");
     const access = c.get("access");
+    const tpvChannels = operationRulesOf(await loadConfig(sql, restaurant.id)).tpvChannels;
     const rows = await sql<
       {
         id: number;
@@ -396,7 +394,7 @@ export function registerComandaRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       SELECT p.id, p.pedido_codigo, p.canal, p.estado, p.metodo_pago, p.total, p.created_at, p.sucursal_id
       FROM   public.pedidos p
       WHERE  p.restaurante_id = ${restaurant.id}
-        AND  p.canal IN ('web', 'whatsapp', 'qr')
+        AND  p.canal IN ${sql([...tpvChannels])}
         AND  p.estado NOT IN ('cancelado', 'expirado', 'en_curso')
         AND  NOT EXISTS (SELECT 1 FROM public.pedido_pasado_tpv t WHERE t.pedido_id = p.id)
       ORDER  BY p.created_at

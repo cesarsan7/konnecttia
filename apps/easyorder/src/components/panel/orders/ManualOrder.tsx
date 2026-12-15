@@ -228,7 +228,8 @@ export function ManualOrder({
     if ((!dineIn || telefono.trim()) && !phone) {
       return setError("Teléfono no válido. Ejemplo: 612 345 678.");
     }
-    if (!payment) return setError("Elige el método de pago.");
+    // En mesa el método se elige al cobrar: la gente pide primero y paga al final.
+    if (!payment && !dineIn) return setError("Elige el método de pago.");
     if (fulfillment === "delivery" && (!zoneId || !direccion.trim())) {
       return setError("Para reparto, elige la zona y escribe la dirección.");
     }
@@ -240,7 +241,7 @@ export function ManualOrder({
         table.id,
         {
           ...waiterBody(waiter),
-          metodo_pago: payment,
+          ...(payment ? { metodo_pago: payment } : {}),
           lineas: toOrderItems(lines),
         },
         idempotency.current,
@@ -268,7 +269,7 @@ export function ManualOrder({
             ...waiterBody(waiter),
             ...(nombre.trim() ? { nombre: nombre.trim() } : {}),
             ...(phone ? { telefono: phone } : {}),
-            metodo_pago: payment,
+            ...(payment ? { metodo_pago: payment } : {}),
             ...(notas.trim() ? { notas: notas.trim() } : {}),
             items: toOrderItems(lines),
           }
@@ -279,7 +280,7 @@ export function ManualOrder({
             nombre_pedido: nombre.trim(),
             telefono: phone,
             tipo_despacho: fulfillment,
-            metodo_pago: payment,
+            ...(payment ? { metodo_pago: payment } : {}),
             ...(fulfillment === "retiro" && branchId ? { sucursal_id: branchId } : {}),
             ...(fulfillment === "delivery" ? { zona_id: zoneId, direccion: direccion.trim() } : {}),
             ...(notas.trim() ? { notas: notas.trim() } : {}),
@@ -613,6 +614,16 @@ export function ManualOrder({
               <fieldset className="k-fieldset k-fieldset-flat">
                 <legend className="k-field-label">Pago</legend>
                 <div className="k-segment k-segment-sm">
+                  {dineIn ? (
+                    <button
+                      type="button"
+                      className={payment === null ? "is-on" : ""}
+                      aria-pressed={payment === null}
+                      onClick={() => setPayment(null)}
+                    >
+                      Se cobra al final
+                    </button>
+                  ) : null}
                   {menu.restaurante.metodos_pago.map((method) => (
                     <button
                       key={method}

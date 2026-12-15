@@ -31,6 +31,7 @@ import type { AppDeps } from "../context";
 import { type Sql, UNIQUE_VIOLATION } from "../lib/db";
 import { unavailableItems } from "./branches";
 import { loadCatalogForItems } from "./catalog";
+import { operationOf } from "./operation";
 import { legacyItemsSnapshot, ORDER_CHANNEL } from "./orders";
 import { type OrderInput, placeOrder } from "./place-order";
 import {
@@ -300,7 +301,8 @@ export type SendRoundInput = {
   readonly waiterId: number | null;
   readonly actor: string;
   readonly idempotencyKey: string;
-  readonly metodoPago: string;
+  /** `null` = se elige al cobrar la cuenta. */
+  readonly metodoPago: string | null;
   readonly nombre: string;
   readonly nombreMesa: string;
   readonly branchAllowed: (branchId: number) => boolean;
@@ -349,8 +351,7 @@ export async function sendRound(
   input: SendRoundInput,
 ): Promise<SendRoundResult> {
   const config = await loadConfig(deps.sql, restaurant.id);
-  const mode = parseOperationMode(config.get(CONFIG_KEY.OperationMode));
-  if (!operationRules(mode).manualOrders) {
+  if (!operationOf(config).rules.tableOrders) {
     return { ok: false, status: 409, error: ROUND_ERROR.RoundsDisabled };
   }
   const itemIds = [...new Set(input.lines.map((line) => line.itemId))];
@@ -441,7 +442,7 @@ export async function sendRound(
     nombre: input.nombre,
     nombre_pedido: input.nombreMesa,
     telefono: "",
-    metodo_pago: input.metodoPago,
+    ...(input.metodoPago !== null ? { metodo_pago: input.metodoPago } : {}),
     items: input.lines.map((line) => ({
       menu_item_id: line.itemId,
       menu_variant_id: line.variantId,

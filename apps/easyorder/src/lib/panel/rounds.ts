@@ -62,6 +62,8 @@ export type Printer = {
 
 export type PrintingState = {
   readonly modo_operacion: OperationMode;
+  /** Con `convive_tpv`: pedidos de mesa y rondas con EasyOrder (la cuenta la cobra el TPV). */
+  readonly mesa_en_convive_tpv: boolean;
   readonly impresion_automatica_momento: "llegar" | "aceptar";
   readonly relevo_segundos: number;
   readonly locales: readonly { readonly id: number; readonly nombre: string }[];

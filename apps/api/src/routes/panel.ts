@@ -44,6 +44,8 @@ const PAGE_SIZE = 100;
 const statusBodySchema = z.object({ estado: z.string().refine(isOrderStatus) });
 
 const paymentBodySchema = z.object({
+  /** Método con el que se cobró (cuenta de mesa sin método al pedir). */
+  metodo_pago: z.string().trim().min(1).max(40).optional(),
   estado_pago: z.enum([PAYMENT_STATUS.Paid, PAYMENT_STATUS.Rejected]),
 });
 
@@ -455,11 +457,12 @@ export function panelRoutes(deps: AppDeps) {
             id: number;
             estado: string;
             estado_pago: string;
+            metodo_pago: string | null;
             sucursal_id: number | null;
             email_cliente: string | null;
           }[]
         >`
-          SELECT id, estado, estado_pago, sucursal_id, email_cliente
+          SELECT id, estado, estado_pago, metodo_pago, sucursal_id, email_cliente
           FROM   public.pedidos
           WHERE  id = ${id} AND restaurante_id = ${restaurant.id}
           FOR UPDATE
@@ -471,6 +474,18 @@ export function panelRoutes(deps: AppDeps) {
         if (order.estado_pago !== PAYMENT_STATUS.Pending) {
           return { kind: "rejected" as const, from: order.estado_pago };
         }
+        // Cuenta de mesa sin método: se elige al cobrar. Un método ya guardado no se pisa.
+        const chosenMethod = order.metodo_pago ?? parsed.data.metodo_pago ?? null;
+        if (target === PAYMENT_STATUS.Paid && chosenMethod === null) {
+          return { kind: "method_required" as const };
+        }
+        if (
+          chosenMethod !== null &&
+          order.metodo_pago === null &&
+          !restaurant.paymentMethods.includes(chosenMethod)
+        ) {
+          return { kind: "method_invalid" as const };
+        }
         const nextStatus =
           target === PAYMENT_STATUS.Paid && order.estado === ORDER_STATUS.PendingPayment
             ? ORDER_STATUS.Paid
@@ -478,7 +493,8 @@ export function panelRoutes(deps: AppDeps) {
         await tx`SELECT set_config('app.origen', 'panel', true), set_config('app.actor', ${user.email ?? user.userId}, true)`;
         await tx`
           UPDATE public.pedidos
-          SET    estado_pago = ${target}, estado = ${nextStatus}, updated_at = now()
+          SET    estado_pago = ${target}, estado = ${nextStatus}, updated_at = now(),
+                 metodo_pago = COALESCE(metodo_pago, ${chosenMethod})
           WHERE  id = ${id} AND restaurante_id = ${restaurant.id}
         `;
         if (nextStatus !== order.estado) {
@@ -496,6 +512,9 @@ export function panelRoutes(deps: AppDeps) {
         return { kind: "updated" as const, from: order.estado_pago, estado: nextStatus };
       });
 
+      if (result.kind === "method_required" || result.kind === "method_invalid") {
+        return fail(c, 400, API_ERROR.InvalidBody, { field: "metodo_pago" });
+      }
       if (result.kind === "not_found") {
         return fail(c, 404, API_ERROR.OrderNotFound);
       }

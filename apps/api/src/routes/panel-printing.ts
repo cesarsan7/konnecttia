@@ -26,6 +26,7 @@ import {
   releasePrinters,
   takePrinter,
 } from "../repositories/comandas";
+import { parseFlag } from "../repositories/operation";
 import { CONFIG_KEY, loadConfig } from "../repositories/restaurants";
 import { setConfig } from "./panel-settings";
 
@@ -51,6 +52,8 @@ const configSchema = z
       .enum([AUTO_PRINT_MOMENT.Arrival, AUTO_PRINT_MOMENT.Accept])
       .nullable()
       .optional(),
+    /** Con `convive_tpv`: tomar pedidos de mesa (y rondas) con EasyOrder; la cuenta se cobra en el TPV. */
+    mesa_en_convive_tpv: z.boolean().optional(),
   })
   .strict();
 
@@ -109,6 +112,7 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     );
     return c.json({
       modo_operacion: parseOperationMode(config.get(CONFIG_KEY.OperationMode)),
+      mesa_en_convive_tpv: parseFlag(config.get(CONFIG_KEY.TableOrdersWithPos)),
       impresion_automatica_momento: autoPrintMoment(config),
       relevo_segundos: relay,
       locales: branches.map((branch) => ({ id: branch.id, nombre: branch.name })),
@@ -154,6 +158,15 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
           CONFIG_KEY.OperationMode,
           body.modo_operacion,
           "Modo de operación: independiente o convive_tpv",
+        );
+      }
+      if (body.mesa_en_convive_tpv !== undefined) {
+        await setConfig(
+          tx,
+          restaurant.id,
+          CONFIG_KEY.TableOrdersWithPos,
+          String(body.mesa_en_convive_tpv),
+          "Con convive_tpv: pedidos de mesa y rondas con EasyOrder (true/false)",
         );
       }
       if (body.impresion_automatica_momento !== undefined) {
