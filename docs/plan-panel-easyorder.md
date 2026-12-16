@@ -693,6 +693,20 @@ Migración 0052 (no se aplica sola en producción; ver el PR para los comandos d
 - El transporte sigue siendo `impresora.tipo`: sin migración. `sunmi_cloud` llega en la fase 2.
 - Pendiente: cuenta de socio de Sunmi (APP_ID/APP_KEY), documentación vigente de su API y una NT311.
 
+### AN · Sunmi Cloud «Device to Cloud» y Ajustes de impresoras (PR 6, fase 2a)
+
+- Migración `0056`: `impresora.tipo` admite `sunmi_cloud`; columnas `sunmi_sn` (único),
+  `sunmi_visto_at`, `sunmi_estado`, `sunmi_conectada`, `sunmi_avisada_at`. Con rollback.
+- API: cliente de Sunmi (`lib/sunmi.ts`), rutas públicas `/sunmi/*` firmadas, avisador en segundo
+  plano y alta por número de serie con vinculación en Sunmi. Variables `SUNMI_APP_ID`,
+  `SUNMI_APP_KEY` (secretos), `SUNMI_NOTIFY_INTERVAL_SECONDS`, `SUNMI_RENOTIFY_SECONDS`.
+- Ticket ESC/POS en modo UTF-8 para la nube de Sunmi (el CP858 queda para transportes de bytes).
+- Panel (Ajustes → Impresoras): «Sunmi NT311 (recomendada)» primera de la lista, número de serie,
+  estado (papel, tapa, atasco, conexión), botón «Comprobar» y ayuda con caso de uso. Star CloudPRNT y
+  navegador se mantienen; el agente local por el puerto 9100 queda descartado.
+- Pendiente: cuenta de socio y app «Cloud Printed» en Sunmi, claves, URL pública de callback en
+  staging y una NT311 transferida a nuestro canal (ver ADR 0019 y `prueba-sunmi-staging.md`).
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia

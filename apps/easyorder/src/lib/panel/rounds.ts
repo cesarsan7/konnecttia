@@ -46,7 +46,7 @@ export type Printer = {
   readonly id: number;
   readonly nombre: string;
   readonly sucursal_id: number;
-  readonly tipo: "navegador" | "cloudprnt";
+  readonly tipo: "navegador" | "cloudprnt" | "sunmi_cloud";
   readonly destinos: readonly PrintDestination[];
   readonly papel_mm: 58 | 80;
   readonly copia: "cocina" | "cliente";
@@ -58,6 +58,41 @@ export type Printer = {
   readonly cloudprnt_estado: string | null;
   /** CloudPRNT: la impresora ha llamado al servidor hace poco. */
   readonly cloudprnt_conectada: boolean;
+  /** Sunmi Cloud: número de serie, último contacto, estado físico y si está en línea. */
+  readonly sunmi_sn: string | null;
+  readonly sunmi_visto_at: string | null;
+  readonly sunmi_estado: SunmiState | null;
+  readonly sunmi_conectada: boolean;
+};
+
+/** Estado físico que informa una impresora Sunmi. */
+export type SunmiState =
+  | "ok"
+  | "sin_papel"
+  | "papel_por_acabar"
+  | "tapa_abierta"
+  | "atasco"
+  | "fallo_cortador";
+
+export const SUNMI_STATE_LABEL: Readonly<Record<SunmiState, string>> = {
+  ok: "Todo bien",
+  sin_papel: "Sin papel: pon un rollo nuevo",
+  papel_por_acabar: "Queda poco papel",
+  tapa_abierta: "Tapa abierta: ciérrala",
+  atasco: "Papel atascado: ábrela y revísalo",
+  fallo_cortador: "Falla el cortador: apaga y enciende la impresora",
+};
+
+/** Por qué no se pudo dar de alta una impresora Sunmi (`reason` de la API). */
+export const SUNMI_ADD_ERROR: Readonly<Record<string, string>> = {
+  sunmi_sn_in_use: "Ese número de serie ya está dado de alta en EasyOrder.",
+  sunmi_not_our_channel:
+    "Sunmi no reconoce esta impresora como de Konnecttia. Pide a Konnecttia que la pase a su cuenta con el distribuidor y vuelve a intentarlo.",
+  sunmi_unknown_device:
+    "Sunmi no encuentra ese número de serie. Revisa que esté bien escrito y que la impresora tenga internet.",
+  sunmi_not_configured:
+    "Las impresoras Sunmi aún no están activadas en este entorno. Avisa a Konnecttia.",
+  sunmi_unreachable: "No se pudo contactar con Sunmi. Inténtalo en unos minutos.",
 };
 
 export type PrintingState = {
@@ -65,6 +100,8 @@ export type PrintingState = {
   /** Con `convive_tpv`: pedidos de mesa y rondas con EasyOrder (la cuenta la cobra el TPV). */
   readonly mesa_en_convive_tpv: boolean;
   readonly impresion_automatica_momento: "llegar" | "aceptar";
+  /** Si el servidor tiene las claves de Sunmi y se pueden dar de alta impresoras Sunmi. */
+  readonly sunmi_disponible: boolean;
   readonly relevo_segundos: number;
   readonly locales: readonly { readonly id: number; readonly nombre: string }[];
   readonly impresoras: readonly Printer[];

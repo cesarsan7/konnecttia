@@ -6,9 +6,14 @@ import { buildTicketRows, makeWrap, type RowStyle, type TicketText } from "./tic
  * impresoras térmicas (Sunmi, Epson, genéricas). Sirve para cualquier transporte que entregue bytes
  * a la impresora (Sunmi Cloud, agente local).
  *
- * Caracteres: se usa la página de códigos CP858 (CP850 con «€»), que cubre tildes, «ñ», «¿», «¡»
- * y «€». Lo que no está en la tabla se descarta (sale «?» si llega a codificarse). Los textos de clientes
- * se limpian de caracteres de control (incluidos ESC y GS) para que nadie pueda inyectar órdenes.
+ * Caracteres, según el transporte:
+ *  · `cp858` (por defecto): bytes con la página de códigos CP858 (CP850 con «€»), que cubre tildes,
+ *    «ñ», «¿», «¡» y «€». Para los transportes que entregan bytes tal cual a la impresora (red local,
+ *    agente). Lo que no está en la tabla se descarta.
+ *  · `utf8`: texto en UTF-8 y sin `ESC t`. Es lo que espera Sunmi Cloud: la nube de Sunmi trata todo
+ *    el contenido como UTF-8 y no le afecta la página de códigos de la impresora.
+ * En los dos casos los textos de clientes se limpian de caracteres de control (incluidos ESC y GS)
+ * para que nadie pueda inyectar órdenes.
  */
 
 /** Byte CP858 de cada carácter no ASCII admitido. */
@@ -97,13 +102,47 @@ export function escposClean(value: string): string {
   );
 }
 
-const wrap = makeWrap(escposClean);
+/**
+ * Texto de una línea seguro para ESC/POS en UTF-8: sin controles y solo con letras latinas, signos
+ * habituales y «€» (los emojis y los alfabetos que la fuente de la impresora no tiene se descartan).
+ */
+export function escposCleanUtf8(value: string): string {
+  return (
+    value
+      .normalize("NFC")
+      .replace(/[×✕]/g, "x")
+      .replace(/[−–—]/g, "-")
+      .replace(/[«»“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/…/g, "...")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: los controles (ESC, GS, saltos) se quitan a propósito.
+      .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
+      .split("")
+      .filter((char) => {
+        const code = char.charCodeAt(0);
+        return (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0x24f) || code === 0x20ac;
+      })
+      .join("")
+      .replace(/ {2,}/g, " ")
+      .trim()
+  );
+}
+
+const money = (value: number) => `${value.toFixed(2).replace(".", ",")} €`;
+const WORDS = { void: "ANULACIÓN", shipping: "Envío" };
 
 const ESCPOS_TEXT: TicketText = {
   clean: escposClean,
-  wrap,
-  money: (value) => `${value.toFixed(2).replace(".", ",")} €`,
-  words: { void: "ANULACIÓN", shipping: "Envío" },
+  wrap: makeWrap(escposClean),
+  money,
+  words: WORDS,
+};
+
+const ESCPOS_TEXT_UTF8: TicketText = {
+  clean: escposCleanUtf8,
+  wrap: makeWrap(escposCleanUtf8),
+  money,
+  words: WORDS,
 };
 
 /** Codifica texto limpio a bytes CP858. */
@@ -131,15 +170,23 @@ const STYLE_OFF: Record<RowStyle, number[]> = {
 export type EscPosOptions = {
   readonly restaurante: string;
   readonly timeZone: string;
+  /** Codificación del texto: `cp858` (por defecto) o `utf8` (Sunmi Cloud). */
+  readonly encoding?: "cp858" | "utf8";
 };
 
-/** Bytes ESC/POS del ticket: inicializa, fija CP858, imprime las filas y corta. */
+const utf8 = new TextEncoder();
+
+/**
+ * Bytes ESC/POS del ticket: inicializa, fija la página de códigos (solo en `cp858`), imprime las
+ * filas y corta.
+ */
 export function renderEscPosTicket(ticket: JobTicket, options: EscPosOptions): Uint8Array {
-  const rows = buildTicketRows(ticket, options, ESCPOS_TEXT);
-  const out: number[] = [ESC, 0x40, ESC, 0x74, CODE_PAGE_CP858];
+  const isUtf8 = options.encoding === "utf8";
+  const rows = buildTicketRows(ticket, options, isUtf8 ? ESCPOS_TEXT_UTF8 : ESCPOS_TEXT);
+  const out: number[] = isUtf8 ? [ESC, 0x40] : [ESC, 0x40, ESC, 0x74, CODE_PAGE_CP858];
   for (const row of rows) {
     if (row.style) out.push(...STYLE_ON[row.style]);
-    out.push(...encodeCp858(row.text));
+    out.push(...(isUtf8 ? utf8.encode(row.text) : encodeCp858(row.text)));
     if (row.style) out.push(...STYLE_OFF[row.style]);
     out.push(0x0a);
   }

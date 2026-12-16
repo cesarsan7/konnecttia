@@ -194,12 +194,13 @@ export function createPanelApi(baseUrl: string, getToken: () => Promise<string |
       method: "POST" | "PATCH" | "DELETE",
       body?: unknown,
     ) =>
-      send<{ id?: number; ok?: boolean; desactivada?: boolean; cloudprnt_token?: string }>(
-        slug,
-        `/impresoras${path}`,
-        method,
-        body,
-      ),
+      send<{
+        id?: number;
+        ok?: boolean;
+        desactivada?: boolean;
+        cloudprnt_token?: string;
+        conectada?: boolean;
+      }>(slug, `/impresoras${path}`, method, body),
     /** Señal de vida del equipo y trabajos de impresión que le tocan. */
     printJobs: (slug: string, deviceId: string) =>
       request<{ trabajos: PrintTicket[] }>(

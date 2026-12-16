@@ -12,6 +12,7 @@ import { meRoutes } from "./routes/me";
 import { panelRoutes } from "./routes/panel";
 import { plataformaRoutes } from "./routes/plataforma";
 import { publicRoutes } from "./routes/public";
+import { sunmiRoutes } from "./routes/sunmi";
 import { webhookRoutes } from "./routes/webhooks";
 
 export function createApp(deps: AppDeps) {
@@ -42,6 +43,7 @@ export function createApp(deps: AppDeps) {
   app.route("/plataforma", plataformaRoutes(deps));
   app.route("/webhooks", webhookRoutes(deps));
   app.route("/cloudprnt", cloudprntRoutes(deps));
+  app.route("/sunmi", sunmiRoutes(deps));
 
   app.onError((error, c) => {
     // Nunca se devuelven detalles internos: solo una referencia para soporte.

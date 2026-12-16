@@ -182,6 +182,15 @@ export const MODULE_HELP = {
         "Un navegador no puede buscar impresoras en la red: solo ve las del sistema donde se abre. Para imprimir sin diálogo, abre Chrome con --kiosk-printing.",
     },
     {
+      campo: "Impresora Sunmi NT311 (recomendada)",
+      para: "Imprimir los tickets de cocina y barra sin dejar un ordenador abierto: la impresora se conecta sola por WiFi o cable a internet.",
+      como: "Enchúfala, ponle papel y conéctala al WiFi con la app Sunmi Assistant. Pulsa dos veces el botón de emparejamiento: sale una hoja con su número de serie (SN). En «Añadir impresora» elige «Sunmi NT311», escribe ese número y guarda. Los tickets salen en unos segundos tras enviar una ronda o llegar un pedido.",
+      ejemplo:
+        "Una NT311 en la cocina con el número de serie dado de alta: Jimena envía la ronda de la mesa 4 y el ticket sale en cocina sin tocar ningún ordenador.",
+      cuidado:
+        "La impresora tiene que haber sido vendida a través de Konnecttia; si no, Sunmi no la deja vincular y te lo decimos al guardar. Si se corta internet, los tickets quedan en cola y salen al volver la conexión. En el panel ves si tiene papel, la tapa cerrada y si está conectada; la desconexión puede tardar unos minutos en aparecer.",
+    },
+    {
       campo: "Impresora Star con CloudPRNT",
       para: "Imprimir sin dejar un ordenador abierto: la impresora pregunta sola al servidor si hay tickets.",
       como: "Crea la impresora con «Star con CloudPRNT» y copia la URL que se muestra (solo una vez) en la configuración CloudPRNT de la impresora. En su primera conexión queda «Detectada» con su MAC y esa URL solo vale para ella. Si la pierdes, genera una nueva con «Nueva URL».",

@@ -10,6 +10,8 @@ import { createResendMailer } from "./lib/mailer";
 import { runMigrations } from "./lib/migrate";
 import { createPushSender } from "./lib/push";
 import { createStripeClient } from "./lib/stripe";
+import { createSunmiClient } from "./lib/sunmi";
+import { startSunmiNotifier } from "./lib/sunmi-notifier";
 import { createTurnstileVerifier } from "./lib/turnstile";
 import { createSimulatedCodeSender, createWhatsAppCodeSender } from "./lib/whatsapp-code";
 
@@ -149,6 +151,15 @@ function authAdmin() {
   );
 }
 
+const sunmiConfig =
+  env.SUNMI_APP_ID && env.SUNMI_APP_KEY
+    ? {
+        appId: env.SUNMI_APP_ID,
+        appKey: env.SUNMI_APP_KEY,
+        client: createSunmiClient({ appId: env.SUNMI_APP_ID, appKey: env.SUNMI_APP_KEY }),
+      }
+    : null;
+
 const app = createApp({
   authAdmin: authAdmin(),
   sendCode: codeSender(),
@@ -161,6 +172,7 @@ const app = createApp({
           subject: env.VAPID_SUBJECT,
         })
       : null,
+  sunmi: sunmiConfig,
   stripe: env.STRIPE_SECRET_KEY ? createStripeClient(env.STRIPE_SECRET_KEY) : null,
   stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET ?? null,
   agentSecret: env.AGENTE_API_SECRET ?? null,
@@ -200,3 +212,16 @@ const app = createApp({
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(JSON.stringify({ level: "info", message: "API escuchando", port: info.port }));
 });
+
+if (sunmiConfig) {
+  const stop = startSunmiNotifier({
+    sql,
+    client: sunmiConfig.client,
+    intervalMs: env.SUNMI_NOTIFY_INTERVAL_SECONDS * 1000,
+    gapSeconds: env.SUNMI_RENOTIFY_SECONDS,
+    now: () => new Date(),
+    log: (level, message, fields) => console.log(JSON.stringify({ level, message, ...fields })),
+  });
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+}

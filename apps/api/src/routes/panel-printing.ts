@@ -8,7 +8,9 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context";
+import { UNIQUE_VIOLATION } from "../lib/db";
 import { API_ERROR, fail } from "../lib/http";
+import { SUNMI_ERROR, SunmiError } from "../lib/sunmi";
 import { requirePermission } from "../middleware/auth";
 import { audit } from "../repositories/access";
 import { loadBranches } from "../repositories/branches";
@@ -22,6 +24,7 @@ import {
   heartbeat,
   loadPrinters,
   newCloudPrntToken,
+  normalizeSn,
   relaySeconds,
   releasePrinters,
   takePrinter,
@@ -60,8 +63,18 @@ const configSchema = z
 /** Una impresora CloudPRNT se considera conectada si llamó en este margen (suele sondear cada pocos segundos). */
 const CLOUDPRNT_ALIVE_SECONDS = 120;
 
+/** Una Sunmi se considera conectada si avisó de su conexión o llamó en este margen. */
+const SUNMI_ALIVE_SECONDS = 600;
+
+const SUNMI_SN = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9]{6,40}$/);
+
 const printerSchema = z.object({
-  tipo: z.enum(["navegador", "cloudprnt"]).default("navegador"),
+  tipo: z.enum(["navegador", "cloudprnt", "sunmi_cloud"]).default("navegador"),
+  /** Solo al crear una impresora Sunmi: el número de serie de la etiqueta o de la hoja de red. */
+  sunmi_sn: SUNMI_SN.optional(),
   nombre: z.string().trim().min(1).max(80),
   sucursal_id: positiveInt,
   destinos: z.array(z.string().refine(isPrintDestination)).min(1).max(PRINT_DESTINATIONS.length),
@@ -111,6 +124,7 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       canAccessBranch(access, branch.id),
     );
     return c.json({
+      sunmi_disponible: Boolean(deps.sunmi),
       modo_operacion: parseOperationMode(config.get(CONFIG_KEY.OperationMode)),
       mesa_en_convive_tpv: parseFlag(config.get(CONFIG_KEY.TableOrdersWithPos)),
       impresion_automatica_momento: autoPrintMoment(config),
@@ -136,6 +150,14 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
           cloudprnt_mac: printer.cloudprntMac,
           cloudprnt_visto_at: printer.cloudprntVistoAt?.toISOString() ?? null,
           cloudprnt_estado: printer.cloudprntEstado,
+          sunmi_sn: printer.sunmiSn,
+          sunmi_visto_at: printer.sunmiVistoAt?.toISOString() ?? null,
+          sunmi_estado: printer.sunmiEstado,
+          sunmi_conectada:
+            printer.tipo === "sunmi_cloud" &&
+            printer.sunmiConectada !== false &&
+            printer.sunmiVistoAt !== null &&
+            now.getTime() - printer.sunmiVistoAt.getTime() <= SUNMI_ALIVE_SECONDS * 1000,
           cloudprnt_conectada:
             printer.tipo === "cloudprnt" &&
             printer.cloudprntVistoAt !== null &&
@@ -198,18 +220,53 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
     if (!(await saveable(c, parsed.data.sucursal_id))) {
       return fail(c, 404, API_ERROR.BranchNotAvailable);
     }
+    const isSunmi = parsed.data.tipo === "sunmi_cloud";
+    if (isSunmi !== Boolean(parsed.data.sunmi_sn)) return fail(c, 400, API_ERROR.InvalidBody);
+    const sn = parsed.data.sunmi_sn ? normalizeSn(parsed.data.sunmi_sn) : null;
+    if (isSunmi && sn) {
+      if (!deps.sunmi) {
+        return fail(c, 503, API_ERROR.ServiceUnavailable, { reason: "sunmi_not_configured" });
+      }
+      const [taken] = await sql<{ id: number }[]>`
+        SELECT id FROM public.impresora WHERE upper(sunmi_sn) = ${sn}
+      `;
+      if (taken) return fail(c, 409, API_ERROR.Conflict, { reason: "sunmi_sn_in_use" });
+      // Vincula la impresora a nuestra cuenta de Sunmi (el «local» de Sunmi es la sucursal).
+      try {
+        await deps.sunmi.client.bindShop(sn, parsed.data.sucursal_id);
+      } catch (error) {
+        const code = error instanceof SunmiError ? error.code : null;
+        if (code === SUNMI_ERROR.AlreadyBound) {
+          // Ya estaba vinculada a nuestra cuenta: se puede seguir.
+        } else if (code === SUNMI_ERROR.NotOurChannel) {
+          return fail(c, 422, API_ERROR.Unprocessable, { reason: "sunmi_not_our_channel" });
+        } else if (code === SUNMI_ERROR.UnknownDevice) {
+          return fail(c, 422, API_ERROR.Unprocessable, { reason: "sunmi_unknown_device" });
+        } else {
+          return fail(c, 502, API_ERROR.ServiceUnavailable, { reason: "sunmi_unreachable" });
+        }
+      }
+    }
     // CloudPRNT: el secreto de la URL se genera aquí, se guarda solo su hash y se muestra una vez.
     const token = parsed.data.tipo === "cloudprnt" ? newCloudPrntToken() : null;
-    const [row] = await sql<{ id: number }[]>`
-      INSERT INTO public.impresora
-        (restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
-         cloudprnt_token_hash)
-      VALUES (${restaurant.id}, ${parsed.data.sucursal_id}, ${parsed.data.nombre},
-              ${parsed.data.tipo}, ${parsed.data.destinos}, ${parsed.data.papel_mm},
-              ${parsed.data.copia}, ${parsed.data.activa},
-              ${token ? hashCloudPrntToken(token) : null})
-      RETURNING id
-    `;
+    let row: { id: number } | undefined;
+    try {
+      [row] = await sql<{ id: number }[]>`
+        INSERT INTO public.impresora
+          (restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
+           cloudprnt_token_hash, sunmi_sn)
+        VALUES (${restaurant.id}, ${parsed.data.sucursal_id}, ${parsed.data.nombre},
+                ${parsed.data.tipo}, ${parsed.data.destinos}, ${parsed.data.papel_mm},
+                ${parsed.data.copia}, ${parsed.data.activa},
+                ${token ? hashCloudPrntToken(token) : null}, ${sn})
+        RETURNING id
+      `;
+    } catch (error) {
+      if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
+        return fail(c, 409, API_ERROR.Conflict, { reason: "sunmi_sn_in_use" });
+      }
+      throw error;
+    }
     await record(c, "impresora.crear", row?.id ?? null, {
       nombre: parsed.data.nombre,
       tipo: parsed.data.tipo,
@@ -254,15 +311,26 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       const restaurant = c.get("restaurant");
       const id = idParam(c);
       if (id === null) return fail(c, 404, API_ERROR.NotFound);
-      const [current] = await sql<{ sucursal_id: number; jobs: number }[]>`
-      SELECT i.sucursal_id, (SELECT count(*)::int FROM public.print_job j WHERE j.impresora_id = i.id) AS jobs
+      const [current] = await sql<{ sucursal_id: number; jobs: number; sunmi_sn: string | null }[]>`
+      SELECT i.sucursal_id, i.sunmi_sn, (SELECT count(*)::int FROM public.print_job j WHERE j.impresora_id = i.id) AS jobs
       FROM   public.impresora i WHERE i.id = ${id} AND i.restaurante_id = ${restaurant.id}
     `;
       if (!current || !canAccessBranch(c.get("access"), current.sucursal_id)) {
         return fail(c, 404, API_ERROR.NotFound);
       }
+      if (current.sunmi_sn && deps.sunmi) {
+        // Libera la impresora en Sunmi (de mejor esfuerzo): así se puede dar de alta en otro local.
+        await deps.sunmi.client.unbindShop(current.sunmi_sn, current.sucursal_id).catch(() => {});
+      }
       if (current.jobs > 0) {
-        await sql`UPDATE public.impresora SET activa = false, equipo_id = NULL WHERE id = ${id}`;
+        // Una Sunmi con historial libera su número de serie (puede darse de alta en otro local).
+        await sql`
+          UPDATE public.impresora
+          SET    activa = false, equipo_id = NULL,
+                 tipo = CASE WHEN tipo = 'sunmi_cloud' THEN 'navegador' ELSE tipo END,
+                 sunmi_sn = NULL
+          WHERE  id = ${id}
+        `;
       } else {
         await sql`DELETE FROM public.impresora WHERE id = ${id} AND restaurante_id = ${restaurant.id}`;
       }
@@ -296,6 +364,38 @@ export function registerPrintingRoutes(app: Hono<AppEnv>, deps: AppDeps) {
       `;
       await record(c, "impresora.cloudprnt_token", id);
       return c.json({ cloudprnt_token: token });
+    },
+  );
+
+  // Comprueba en Sunmi si la impresora está conectada y lo guarda (botón «Comprobar»).
+  app.post(
+    "/:slug/impresoras/:id/sunmi/comprobar",
+    requirePermission(deps, PERMISSION.SettingsUpdate),
+    async (c) => {
+      const restaurant = c.get("restaurant");
+      const id = idParam(c);
+      if (id === null) return fail(c, 404, API_ERROR.NotFound);
+      if (!deps.sunmi) {
+        return fail(c, 503, API_ERROR.ServiceUnavailable, { reason: "sunmi_not_configured" });
+      }
+      const [current] = await sql<{ sucursal_id: number; sunmi_sn: string }[]>`
+        SELECT sucursal_id, sunmi_sn FROM public.impresora
+        WHERE id = ${id} AND restaurante_id = ${restaurant.id} AND tipo = 'sunmi_cloud'
+      `;
+      if (!current || !canAccessBranch(c.get("access"), current.sucursal_id)) {
+        return fail(c, 404, API_ERROR.NotFound);
+      }
+      try {
+        const status = await deps.sunmi.client.onlineStatus(current.sunmi_sn);
+        await sql`
+          UPDATE public.impresora
+          SET    sunmi_conectada = ${status.online}, sunmi_visto_at = now()
+          WHERE  id = ${id} AND restaurante_id = ${restaurant.id}
+        `;
+        return c.json({ conectada: status.online });
+      } catch {
+        return fail(c, 502, API_ERROR.ServiceUnavailable, { reason: "sunmi_unreachable" });
+      }
     },
   );
 

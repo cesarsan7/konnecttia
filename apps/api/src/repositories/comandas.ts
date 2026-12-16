@@ -91,6 +91,10 @@ export type PrinterRecord = PrinterRoute & {
   readonly cloudprntMac: string | null;
   readonly cloudprntVistoAt: Date | null;
   readonly cloudprntEstado: string | null;
+  readonly sunmiSn: string | null;
+  readonly sunmiVistoAt: Date | null;
+  readonly sunmiEstado: string | null;
+  readonly sunmiConectada: boolean | null;
 };
 
 type PrinterRow = {
@@ -109,6 +113,10 @@ type PrinterRow = {
   cloudprnt_mac: string | null;
   cloudprnt_visto_at: Date | null;
   cloudprnt_estado: string | null;
+  sunmi_sn: string | null;
+  sunmi_visto_at: Date | null;
+  sunmi_estado: string | null;
+  sunmi_conectada: boolean | null;
 };
 
 function toPrinter(row: PrinterRow): PrinterRecord {
@@ -128,6 +136,10 @@ function toPrinter(row: PrinterRow): PrinterRecord {
     cloudprntMac: row.cloudprnt_mac,
     cloudprntVistoAt: row.cloudprnt_visto_at,
     cloudprntEstado: row.cloudprnt_estado,
+    sunmiSn: row.sunmi_sn,
+    sunmiVistoAt: row.sunmi_visto_at,
+    sunmiEstado: row.sunmi_estado,
+    sunmiConectada: row.sunmi_conectada,
   };
 }
 
@@ -135,7 +147,7 @@ export async function loadPrinters(sql: Sql | Tx, restauranteId: number): Promis
   const rows = await sql<PrinterRow[]>`
     SELECT id, restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
            equipo_id, equipo_nombre, equipo_latido_at, cloudprnt_mac, cloudprnt_visto_at,
-           cloudprnt_estado
+           cloudprnt_estado, sunmi_sn, sunmi_visto_at, sunmi_estado, sunmi_conectada
     FROM   public.impresora
     WHERE  restaurante_id = ${restauranteId}
     ORDER  BY sucursal_id, id
@@ -1124,7 +1136,7 @@ export async function findCloudPrntPrinter(
   const [row] = await sql<PrinterRow[]>`
     SELECT id, restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
            equipo_id, equipo_nombre, equipo_latido_at, cloudprnt_mac, cloudprnt_visto_at,
-           cloudprnt_estado
+           cloudprnt_estado, sunmi_sn, sunmi_visto_at, sunmi_estado, sunmi_conectada
     FROM   public.impresora
     WHERE  cloudprnt_token_hash = ${hashCloudPrntToken(token)}
       AND  tipo = 'cloudprnt' AND activa
@@ -1201,22 +1213,182 @@ export async function claimCloudPrntJob(
   restaurant: Restaurant,
   printer: CloudPrntPrinter,
   jobId: number,
+  device = cloudprntDevice(printer.id),
 ): Promise<JobTicket | null> {
   const mode = parseOperationMode(
     (await loadConfig(sql, restaurant.id)).get(CONFIG_KEY.OperationMode),
   );
   const [job] = await sql<ClaimedRow[]>`
     UPDATE public.print_job
-    SET    estado = 'reclamado', reclamado_por = ${cloudprntDevice(printer.id)},
+    SET    estado = 'reclamado', reclamado_por = ${device},
            reclamado_at = now(), intentos = intentos + 1
     WHERE  id = ${jobId} AND impresora_id = ${printer.id} AND restaurante_id = ${restaurant.id}
       AND  intentos < ${PRINT_MAX_ATTEMPTS}
       AND  (estado = 'pendiente'
             OR (estado = 'reclamado'
-                AND (reclamado_por = ${cloudprntDevice(printer.id)}
+                AND (reclamado_por = ${device}
                      OR reclamado_at < now() - make_interval(secs => ${PRINT_CLAIM_TIMEOUT_SECONDS}))))
     RETURNING id, pedido_id, comanda_id, linea_id, impresora_id, destino, tipo, copia_n
   `;
   if (!job) return null;
+  return buildTicket(sql, restaurant.id, job, printer, mode);
+}
+
+// ---------------------------------------------------------------------------
+// Sunmi Cloud (Device to Cloud): la impresora llama a la API cuando Sunmi se lo avisa
+// ---------------------------------------------------------------------------
+
+/** Identidad con la que una impresora Sunmi reclama y cierra sus trabajos. */
+export const sunmiDevice = (printerId: number) => `sunmi:${printerId}`;
+
+/** Número de serie normalizado (mayúsculas, sin espacios). */
+export const normalizeSn = (sn: string) => sn.trim().toUpperCase();
+
+/** Impresora Sunmi activa con ese número de serie, con su restaurante. */
+export async function findSunmiPrinter(
+  sql: Sql,
+  sn: string,
+): Promise<{ printer: PrinterRecord; restaurant: Restaurant } | null> {
+  const [row] = await sql<PrinterRow[]>`
+    SELECT id, restaurante_id, sucursal_id, nombre, tipo, destinos, papel_mm, copia, activa,
+           equipo_id, equipo_nombre, equipo_latido_at, cloudprnt_mac, cloudprnt_visto_at,
+           cloudprnt_estado, sunmi_sn, sunmi_visto_at, sunmi_estado, sunmi_conectada
+    FROM   public.impresora
+    WHERE  upper(sunmi_sn) = ${normalizeSn(sn)} AND tipo = 'sunmi_cloud' AND activa
+  `;
+  if (!row) return null;
+  const restaurant = await findRestaurantById(sql, row.restaurante_id);
+  if (!restaurant) return null;
+  return { printer: toPrinter(row), restaurant };
+}
+
+/** Anota que la impresora Sunmi ha llamado. Con `drained` el avisador vuelve a avisar sin esperar. */
+export async function visitSunmi(sql: Sql, printerId: number, drained: boolean): Promise<void> {
+  await sql`
+    UPDATE public.impresora
+    SET    sunmi_visto_at = now(),
+           sunmi_avisada_at = CASE WHEN ${drained} THEN NULL ELSE sunmi_avisada_at END
+    WHERE  id = ${printerId}
+  `;
+}
+
+/** Hasta `limit` trabajos que la impresora puede reclamar ya, del más antiguo al más nuevo. */
+export async function pendingSunmiJobIds(
+  sql: Sql,
+  restaurant: Restaurant,
+  printer: PrinterRecord,
+  now: Date,
+  limit: number,
+): Promise<number[]> {
+  await materializeAutoPrints(sql, restaurant, now);
+  const rows = await sql<{ id: number }[]>`
+    SELECT id FROM public.print_job
+    WHERE  impresora_id = ${printer.id} AND restaurante_id = ${restaurant.id}
+      AND  intentos < ${PRINT_MAX_ATTEMPTS}
+      AND  (estado = 'pendiente'
+            OR (estado = 'reclamado'
+                AND reclamado_at < now() - make_interval(secs => ${PRINT_CLAIM_TIMEOUT_SECONDS})))
+    ORDER  BY id
+    LIMIT  ${limit}
+  `;
+  return rows.map((row) => Number(row.id));
+}
+
+/** La impresora Sunmi informa del resultado de un trabajo (1 = impreso; cualquier otro, fallo). */
+export async function finishSunmiJob(
+  sql: Sql,
+  restauranteId: number,
+  printerId: number,
+  jobId: number,
+  status: number,
+): Promise<boolean> {
+  const ok = status === 1;
+  return finishJob(
+    sql,
+    restauranteId,
+    jobId,
+    sunmiDevice(printerId),
+    ok,
+    ok ? null : `Sunmi: estado ${status}`,
+  );
+}
+
+/** Guarda el estado que Sunmi informa por callback (conexión y/o estado físico). */
+export async function recordSunmiStatus(
+  sql: Sql,
+  sn: string,
+  report: { readonly online: boolean | null; readonly state: string | null },
+): Promise<boolean> {
+  const rows = await sql<{ id: number }[]>`
+    UPDATE public.impresora
+    SET    sunmi_visto_at  = now(),
+           sunmi_conectada = COALESCE(${report.online}::boolean, sunmi_conectada),
+           sunmi_estado    = COALESCE(${report.state}::text, sunmi_estado)
+    WHERE  upper(sunmi_sn) = ${normalizeSn(sn)} AND tipo = 'sunmi_cloud'
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Impresoras Sunmi con trabajos pendientes a las que toca avisar: nunca avisadas o con el último
+ * aviso más viejo que `gapSeconds`. Antes crea las comandas automáticas que aún no existen.
+ */
+export async function dueSunmiNotices(
+  sql: Sql,
+  now: Date,
+  gapSeconds: number,
+): Promise<{ id: number; sn: string }[]> {
+  const restaurants = await sql<{ restaurante_id: number }[]>`
+    SELECT DISTINCT restaurante_id FROM public.impresora
+    WHERE  tipo = 'sunmi_cloud' AND activa
+  `;
+  for (const { restaurante_id } of restaurants) {
+    const restaurant = await findRestaurantById(sql, restaurante_id);
+    if (restaurant) await materializeAutoPrints(sql, restaurant, now);
+  }
+  const rows = await sql<{ id: number; sunmi_sn: string }[]>`
+    SELECT i.id, i.sunmi_sn
+    FROM   public.impresora i
+    WHERE  i.tipo = 'sunmi_cloud' AND i.activa
+      AND  (i.sunmi_avisada_at IS NULL
+            OR i.sunmi_avisada_at < now() - make_interval(secs => ${gapSeconds}))
+      AND  EXISTS (
+             SELECT 1 FROM public.print_job j
+             WHERE  j.impresora_id = i.id AND j.intentos < ${PRINT_MAX_ATTEMPTS}
+               AND  (j.estado = 'pendiente'
+                     OR (j.estado = 'reclamado'
+                         AND j.reclamado_at < now() - make_interval(secs => ${PRINT_CLAIM_TIMEOUT_SECONDS}))))
+  `;
+  return rows.map((row) => ({ id: Number(row.id), sn: row.sunmi_sn }));
+}
+
+export async function markSunmiNotified(sql: Sql, printerId: number): Promise<void> {
+  await sql`UPDATE public.impresora SET sunmi_avisada_at = now() WHERE id = ${printerId}`;
+}
+
+/**
+ * Contenido de un trabajo que la impresora Sunmi pide. Un trabajo pendiente se reclama (una sola
+ * vez a la vez). Uno ya impreso de esa misma impresora se devuelve sin cambiar nada: es la
+ * reimpresión desde la propia impresora, que Sunmi exige permitir.
+ */
+export async function sunmiTicket(
+  sql: Sql,
+  restaurant: Restaurant,
+  printer: PrinterRecord,
+  jobId: number,
+): Promise<JobTicket | null> {
+  const claimed = await claimCloudPrntJob(sql, restaurant, printer, jobId, sunmiDevice(printer.id));
+  if (claimed) return claimed;
+  const [job] = await sql<ClaimedRow[]>`
+    SELECT id, pedido_id, comanda_id, linea_id, impresora_id, destino, tipo, copia_n
+    FROM   public.print_job
+    WHERE  id = ${jobId} AND impresora_id = ${printer.id} AND restaurante_id = ${restaurant.id}
+      AND  estado = 'impreso'
+  `;
+  if (!job) return null;
+  const mode = parseOperationMode(
+    (await loadConfig(sql, restaurant.id)).get(CONFIG_KEY.OperationMode),
+  );
   return buildTicket(sql, restaurant.id, job, printer, mode);
 }
