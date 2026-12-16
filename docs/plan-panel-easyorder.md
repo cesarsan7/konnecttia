@@ -673,6 +673,40 @@ Migración 0052 (no se aplica sola en producción; ver el PR para los comandos d
 - **Sin validar con hardware**: probado con una impresora simulada. Falta probar con una Star real
   (mC-Print3 / TSP143IV). Las HioPOS SOL801 no se usan (son del TPV) y no se asume que hablen CloudPRNT.
 
+### AL · Cobro al final en mesa y mesa con EasyOrder aunque haya TPV (PR 4)
+
+- **Método de pago opcional en mesa** (pedido de mesa y rondas): el pedido queda con `metodo_pago`
+  NULL y `estado_pago` «pendiente» (por cobrar, no se puede entregar). `PATCH /orders/:id/pago`
+  acepta `metodo_pago` y lo guarda al cobrar (un método ya guardado no se pisa); el cobro entra en
+  `pedido_cobro` con ese método. Teléfono, mostrador y la web siguen exigiéndolo.
+- **`mesa_en_convive_tpv`** (migración `0055`, solo documenta la clave): con `convive_tpv` permite
+  pedidos de mesa y rondas con EasyOrder. La cuenta la cobra el TPV: `estado_pago` = «no_aplica», no
+  se pide método, los pedidos entran en «Pasado al TPV» y en el cierre de pedidos digitales (canal
+  `mostrador`). Teléfono y mostrador siguen desactivados. Se activa en Ajustes → Impresoras.
+- Reglas en `operationRules(mode, tableOrdersWithPos)`: nuevos `tableOrders` y `tpvChannels`.
+- Pedido de mesa del cliente (QR) sin cambios: sigue por el flujo público.
+
+### AM · Transportes de impresión intercambiables y ESC/POS (PR 5, fase 1)
+
+- `lib/ticket-rows.ts` separa el contenido del ticket de su codificación; CloudPRNT sigue igual.
+- `lib/escpos.ts` genera ESC/POS en CP858 (`€`, tildes, `ñ`), con limpieza de órdenes de control.
+- El transporte sigue siendo `impresora.tipo`: sin migración. `sunmi_cloud` llega en la fase 2.
+- Pendiente: cuenta de socio de Sunmi (APP_ID/APP_KEY), documentación vigente de su API y una NT311.
+
+### AN · Sunmi Cloud «Device to Cloud» y Ajustes de impresoras (PR 6, fase 2a)
+
+- Migración `0056`: `impresora.tipo` admite `sunmi_cloud`; columnas `sunmi_sn` (único),
+  `sunmi_visto_at`, `sunmi_estado`, `sunmi_conectada`, `sunmi_avisada_at`. Con rollback.
+- API: cliente de Sunmi (`lib/sunmi.ts`), rutas públicas `/sunmi/*` firmadas, avisador en segundo
+  plano y alta por número de serie con vinculación en Sunmi. Variables `SUNMI_APP_ID`,
+  `SUNMI_APP_KEY` (secretos), `SUNMI_NOTIFY_INTERVAL_SECONDS`, `SUNMI_RENOTIFY_SECONDS`.
+- Ticket ESC/POS en modo UTF-8 para la nube de Sunmi (el CP858 queda para transportes de bytes).
+- Panel (Ajustes → Impresoras): «Sunmi NT311 (recomendada)» primera de la lista, número de serie,
+  estado (papel, tapa, atasco, conexión), botón «Comprobar» y ayuda con caso de uso. Star CloudPRNT y
+  navegador se mantienen; el agente local por el puerto 9100 queda descartado.
+- Pendiente: cuenta de socio y app «Cloud Printed» en Sunmi, claves, URL pública de callback en
+  staging y una NT311 transferida a nuestro canal (ver ADR 0019 y `prueba-sunmi-staging.md`).
+
 ## Documentación comercial
 
 - `docs/comercial/guia-comercial.md` y `docs/comercial/checklist-alta-restaurante.md` son la copia

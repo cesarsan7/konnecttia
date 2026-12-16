@@ -11,6 +11,8 @@ import {
   type PrintDestination,
   type Printer,
   type PrintingState,
+  SUNMI_ADD_ERROR,
+  SUNMI_STATE_LABEL,
 } from "@/lib/panel/rounds";
 import { usePanel } from "../PanelProvider";
 import { useAccess } from "../PanelShell";
@@ -119,6 +121,30 @@ export function PrintersSection({
             </label>
           ))}
         </fieldset>
+        {state.modo_operacion === "convive_tpv" ? (
+          <label className="k-printers-mode">
+            <input
+              type="checkbox"
+              checked={state.mesa_en_convive_tpv}
+              disabled={!editable}
+              onChange={(event) =>
+                void run(
+                  () => api.changePrinting(slug, { mesa_en_convive_tpv: event.target.checked }),
+                  event.target.checked
+                    ? "Mesa con EasyOrder activada."
+                    : "Mesa con EasyOrder desactivada.",
+                )
+              }
+            />
+            <span>
+              <strong>Tomar los pedidos de mesa con EasyOrder</strong>
+              <span className="k-muted k-small k-block">
+                El mesero (o el cliente en la mesa) pide en EasyOrder y las comandas salen en cocina
+                y barra. La cuenta se cobra en el TPV: los pedidos aparecen en «Pasado al TPV».
+              </span>
+            </span>
+          </label>
+        ) : null}
         <fieldset className="k-fieldset k-fieldset-flat">
           <legend className="k-field-label">Imprimir los pedidos nuevos…</legend>
           <div className="k-segment k-segment-sm">
@@ -225,6 +251,30 @@ export function PrintersSection({
                     await load();
                   })()
                 }
+                onCheck={() =>
+                  void (async () => {
+                    const result = await api.printerChange(
+                      slug,
+                      `/${printer.id}/sunmi/comprobar`,
+                      "POST",
+                    );
+                    if (!result.ok) {
+                      const reason = (result.body as { reason?: string } | null)?.reason;
+                      notify(
+                        (reason && SUNMI_ADD_ERROR[reason]) || "No se pudo comprobar la impresora.",
+                        "error",
+                      );
+                    } else {
+                      notify(
+                        result.data.conectada
+                          ? "La impresora está conectada."
+                          : "Sunmi la ve desconectada. Revisa que esté encendida y con internet.",
+                        result.data.conectada ? "ok" : "error",
+                      );
+                    }
+                    await load();
+                  })()
+                }
                 onToggle={() =>
                   void run(() =>
                     api.printerChange(slug, `/${printer.id}`, "PATCH", { activa: !printer.activa }),
@@ -257,7 +307,11 @@ export function PrintersSection({
           onSave={async (body) => {
             const result = await api.printerChange(slug, "", "POST", body);
             if (!result.ok) {
-              notify("Revisa los datos de la impresora.", "error");
+              const reason = (result.body as { reason?: string } | null)?.reason;
+              notify(
+                (reason && SUNMI_ADD_ERROR[reason]) || "Revisa los datos de la impresora.",
+                "error",
+              );
               return false;
             }
             notify("Impresora añadida.");
@@ -288,6 +342,7 @@ function PrinterRow(props: {
   readonly onToggle: () => void;
   readonly onRemove: () => void;
   readonly onNewUrl: () => void;
+  readonly onCheck: () => void;
 }) {
   const { printer, state, me } = props;
   const branch = state.locales.find((item) => item.id === printer.sucursal_id)?.nombre ?? "Local";
@@ -308,8 +363,18 @@ function PrinterRow(props: {
               : `Imprime: ${holder.nombre ?? "otro equipo"}`
             : printer.tipo === "cloudprnt"
               ? cloudPrntStatus(printer)
-              : "Sin equipo: no sale ticket"}
+              : printer.tipo === "sunmi_cloud"
+                ? sunmiStatus(printer)
+                : "Sin equipo: no sale ticket"}
         </span>
+        {printer.tipo === "sunmi_cloud" ? (
+          <span className="k-muted k-small">
+            Sunmi NT311 · Nº de serie {printer.sunmi_sn}
+            {printer.activa && printer.sunmi_estado && printer.sunmi_estado !== "ok"
+              ? ` · ${SUNMI_STATE_LABEL[printer.sunmi_estado]}`
+              : ""}
+          </span>
+        ) : null}
         {printer.tipo === "cloudprnt" && printer.cloudprnt_mac ? (
           <span className="k-muted k-small">
             Detectada: {printer.cloudprnt_mac}
@@ -322,6 +387,19 @@ function PrinterRow(props: {
         <div className="k-printer-actions">
           <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onNewUrl}>
             Nueva URL
+          </button>
+          <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onToggle}>
+            {printer.activa ? "Desactivar" : "Activar"}
+          </button>
+          <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onRemove}>
+            Eliminar
+          </button>
+        </div>
+      ) : null}
+      {props.editable && printer.tipo === "sunmi_cloud" ? (
+        <div className="k-printer-actions">
+          <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onCheck}>
+            Comprobar
           </button>
           <button type="button" className="k-btn k-btn-secondary k-btn-sm" onClick={props.onToggle}>
             {printer.activa ? "Desactivar" : "Activar"}
@@ -362,6 +440,17 @@ function cloudPrntStatus(printer: Printer): string {
   if (!printer.activa) return "Impresora en la nube";
   if (printer.cloudprnt_conectada) return "Conectada";
   return printer.cloudprnt_mac ? "Sin señal: revisa la impresora" : "Esperando su primera conexión";
+}
+
+/** Qué dice el panel de una Sunmi: lo más urgente primero (papel, tapa, atasco), luego la conexión. */
+function sunmiStatus(printer: Printer): string {
+  if (!printer.activa) return "Impresora en la nube";
+  const bad = printer.sunmi_estado && printer.sunmi_estado !== "ok";
+  if (bad && printer.sunmi_estado !== "papel_por_acabar") return "Revisa la impresora";
+  if (printer.sunmi_conectada) return "Conectada";
+  return printer.sunmi_visto_at
+    ? "Sin señal: revisa que esté encendida y con internet"
+    : "Esperando su primera conexión";
 }
 
 /** La URL secreta de una impresora CloudPRNT: se ve una sola vez. */
@@ -418,7 +507,10 @@ function AddPrinter(props: {
   const [destinos, setDestinos] = useState<PrintDestination[]>(["cocina"]);
   const [paper, setPaper] = useState<58 | 80>(80);
   const [copia, setCopia] = useState<"cocina" | "cliente">("cocina");
-  const [tipo, setTipo] = useState<"navegador" | "cloudprnt">("navegador");
+  const [tipo, setTipo] = useState<"navegador" | "cloudprnt" | "sunmi_cloud">(
+    props.state.sunmi_disponible ? "sunmi_cloud" : "navegador",
+  );
+  const [sn, setSn] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
@@ -426,10 +518,16 @@ function AddPrinter(props: {
     if (!nombre.trim()) return setError("Ponle un nombre, por ejemplo «Cocina».");
     if (!branch) return setError("Elige el local.");
     if (destinos.length === 0) return setError("Elige al menos un destino.");
+    if (tipo === "sunmi_cloud" && !/^[A-Za-z0-9]{6,40}$/.test(sn.trim())) {
+      return setError(
+        "Escribe el número de serie de la impresora (letras y números, sin espacios ni guiones).",
+      );
+    }
     setError(null);
     await props.onSave({
       nombre: nombre.trim(),
       tipo,
+      ...(tipo === "sunmi_cloud" ? { sunmi_sn: sn.trim() } : {}),
       sucursal_id: branch,
       destinos,
       papel_mm: paper,
@@ -450,12 +548,41 @@ function AddPrinter(props: {
           <span>Conexión</span>
           <select
             value={tipo}
-            onChange={(e) => setTipo(e.target.value === "cloudprnt" ? "cloudprnt" : "navegador")}
+            onChange={(e) =>
+              setTipo(
+                e.target.value === "cloudprnt"
+                  ? "cloudprnt"
+                  : e.target.value === "sunmi_cloud"
+                    ? "sunmi_cloud"
+                    : "navegador",
+              )
+            }
           >
+            <option value="sunmi_cloud" disabled={!props.state.sunmi_disponible}>
+              Sunmi NT311 (por internet, recomendada)
+              {props.state.sunmi_disponible ? "" : " — aún no activada"}
+            </option>
+            <option value="cloudprnt">Star con CloudPRNT (por internet)</option>
             <option value="navegador">Impresora de un equipo (navegador)</option>
-            <option value="cloudprnt">Impresora Star con CloudPRNT (por internet)</option>
           </select>
         </label>
+        {tipo === "sunmi_cloud" ? (
+          <label className="k-field">
+            <span>Número de serie (SN)</span>
+            <input
+              value={sn}
+              maxLength={40}
+              autoCapitalize="characters"
+              autoComplete="off"
+              placeholder="Ej. N311A12345678"
+              onChange={(e) => setSn(e.target.value)}
+            />
+            <small className="k-muted">
+              Está en la etiqueta de la caja y en la hoja que sale al pulsar dos veces el botón de
+              emparejamiento de la impresora.
+            </small>
+          </label>
+        ) : null}
         {props.state.locales.length > 1 ? (
           <label className="k-field">
             <span>Local</span>

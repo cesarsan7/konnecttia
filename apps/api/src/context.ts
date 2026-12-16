@@ -6,6 +6,7 @@ import type { Sql } from "./lib/db";
 import type { Geocoder } from "./lib/geocoding";
 import type { PushSender } from "./lib/push";
 import type { StripeClient } from "./lib/stripe";
+import type { SunmiClient } from "./lib/sunmi";
 import type { AgentChannel } from "./repositories/agent";
 import type { Restaurant } from "./repositories/restaurants";
 
@@ -106,6 +107,8 @@ export type AppDeps = {
   /** null si no hay claves VAPID: el tablero no ofrece activar los avisos push. */
   readonly push?: PushSender | null;
   readonly stripe?: StripeClient | null;
+  /** null si no hay SUNMI_APP_ID/SUNMI_APP_KEY: las impresoras Sunmi Cloud quedan apagadas. */
+  readonly sunmi?: SunmiConfig | null;
   /** Secreto del endpoint del webhook de Stripe; sin él, el webhook responde 503. */
   readonly stripeWebhookSecret?: string | null;
   /** Solo staging: deja purgar los pedidos de un restaurante desde el panel interno. */
@@ -116,6 +119,13 @@ export type AppDeps = {
   readonly agentSecret?: string | null;
   /** Precio de Stripe de cada plan de pago (código del plan → id del precio). */
   readonly stripePrices?: Readonly<Record<string, string>>;
+};
+
+/** Credenciales de la aplicación de Sunmi y su cliente; nunca salen de la API. */
+export type SunmiConfig = {
+  readonly appId: string;
+  readonly appKey: string;
+  readonly client: SunmiClient;
 };
 
 export type AppEnv = {

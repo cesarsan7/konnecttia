@@ -26,33 +26,51 @@ export function parseOperationMode(value: string | null | undefined): OperationM
 
 /** Qué puede hacer el equipo del local según el modo. Cada pedido se imprime y cobra en un solo sistema. */
 export type OperationRules = {
-  /** Pedido manual (teléfono, mostrador, mesa) y rondas del mesero. */
+  /** Pedido manual de teléfono o mostrador. */
   readonly manualOrders: boolean;
+  /**
+   * Pedido de mesa y rondas tomados con EasyOrder (el mesero o el cliente en la mesa). Con el TPV
+   * conviviendo solo está si el local lo activa (`mesa_en_convive_tpv`): la cuenta se cobra en el TPV.
+   */
+  readonly tableOrders: boolean;
   /** Imprime las comandas de pedidos digitales con el rótulo «PEDIDO DIGITAL». */
   readonly digitalLabel: boolean;
   /** Los pedidos digitales se marcan «Pasado al TPV». */
   readonly passToPos: boolean;
   /** Cierre de caja operativo completo (si no, «Cierre de pedidos digitales»). */
   readonly fullCashClose: boolean;
-  /** Canales cuyos pedidos imprime EasyOrder. `null` = todos. */
+  /** Canales cuyos pedidos imprime EasyOrder solos al llegar. `null` = todos. */
   readonly printChannels: readonly string[] | null;
+  /** Canales cuyos pedidos hay que pasar al TPV (y entran en el cierre de pedidos digitales). */
+  readonly tpvChannels: readonly string[];
 };
 
 /** Canales digitales (los que no toma el personal desde el panel). */
 export const DIGITAL_CHANNELS: readonly string[] = ["web", "qr", "whatsapp"];
 
-export function operationRules(mode: OperationMode): OperationRules {
+/** Canal con el que se anotan los pedidos de mesa tomados por el personal en el panel. */
+export const TABLE_STAFF_CHANNEL = "mostrador";
+
+export function operationRules(mode: OperationMode, tableOrdersWithPos = false): OperationRules {
   if (mode === OPERATION_MODE.WithPos) {
     return {
       manualOrders: false,
+      tableOrders: tableOrdersWithPos,
       digitalLabel: true,
       passToPos: true,
       fullCashClose: false,
       printChannels: DIGITAL_CHANNELS,
+      // Con la mesa activada, los pedidos de mesa del personal también hay que pasarlos al TPV
+      // (el pedido manual de teléfono/mostrador sigue desactivado: todo «mostrador» es de mesa).
+      tpvChannels: tableOrdersWithPos
+        ? [...DIGITAL_CHANNELS, TABLE_STAFF_CHANNEL]
+        : DIGITAL_CHANNELS,
     };
   }
   return {
     manualOrders: true,
+    tableOrders: true,
+    tpvChannels: DIGITAL_CHANNELS,
     digitalLabel: false,
     passToPos: false,
     fullCashClose: true,

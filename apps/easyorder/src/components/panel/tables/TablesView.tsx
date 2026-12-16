@@ -33,6 +33,7 @@ import type { WaiterList } from "@/lib/panel/waiters";
 import { Toggle } from "../menu/Editors";
 import { Modal } from "../menu/Modal";
 import { ManualOrder } from "../orders/ManualOrder";
+import { PayMethodDialog } from "../orders/PayMethodDialog";
 import { usePanel } from "../PanelProvider";
 import { PERMISSION, useAccess } from "../PanelShell";
 import { RoundsPanel } from "./RoundsPanel";
@@ -71,10 +72,13 @@ export function TablesView() {
   const [now, setNow] = useState(() => new Date());
   // Modo de operación: con TPV propio, las mesas se consultan pero no se toman pedidos aquí.
   const [mode, setMode] = useState<OperationMode>("independiente");
+  /** Con el TPV conviviendo, el local puede seguir tomando la mesa con EasyOrder. */
+  const [tableWithPos, setTableWithPos] = useState(false);
   const [roundsVersion, setRoundsVersion] = useState(0);
   const allowed = can(PERMISSION.TablesView);
   const canManage = can(PERMISSION.TablesManage);
-  const canOrder = can(PERMISSION.OrdersCreate) && mode === "independiente";
+  const tableOrders = mode === "independiente" || tableWithPos;
+  const canOrder = can(PERMISSION.OrdersCreate) && tableOrders;
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     const id = Date.now() + Math.random();
@@ -106,7 +110,10 @@ export function TablesView() {
     if (!allowed) return;
     let active = true;
     void api.printing(slug).then((result) => {
-      if (active && result.ok) setMode(result.data.modo_operacion);
+      if (active && result.ok) {
+        setMode(result.data.modo_operacion);
+        setTableWithPos(result.data.mesa_en_convive_tpv);
+      }
     });
     return () => {
       active = false;
@@ -308,7 +315,7 @@ export function TablesView() {
           canManage={canManage}
           waiters={waiters}
           canOrder={canOrder}
-          rounds={mode === "independiente"}
+          rounds={tableOrders}
           roundsVersion={roundsVersion}
           onClose={() => setSelectedId(null)}
           onOrder={() => {
@@ -560,6 +567,8 @@ function TableDetail(props: {
   const { table } = props;
   const [busyId, setBusyId] = useState<number | "mesa" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Cuenta pedida sin método de pago: se pregunta con qué se cobra. */
+  const [payFor, setPayFor] = useState<TableOrder | null>(null);
   const permissions = {
     changeStatus: can(PERMISSION.OrdersChangeStatus),
     confirmPayment: can(PERMISSION.OrdersUpdate),
@@ -600,14 +609,19 @@ function TableDetail(props: {
     );
   }
 
-  async function advance(order: TableOrder) {
+  async function advance(order: TableOrder, method?: string) {
     const action = primaryAction(order, permissions);
     if (!action) return;
+    if (action.kind === "payment" && order.metodo_pago === null && !method) {
+      setPayFor(order);
+      return;
+    }
+    setPayFor(null);
     setBusyId(order.id);
     setError(null);
     const result =
       action.kind === "payment"
-        ? await api.confirmPayment(slug, order.id)
+        ? await api.confirmPayment(slug, order.id, method)
         : await api.changeStatus(slug, order.id, action.to);
     setBusyId(null);
     if (!result.ok) {
@@ -629,6 +643,13 @@ function TableDetail(props: {
 
   return (
     <Modal title={table.nombre} onClose={props.onClose} wide>
+      {payFor ? (
+        <PayMethodDialog
+          label={payFor.codigo ?? `#${payFor.id}`}
+          onPick={(method) => void advance(payFor, method)}
+          onClose={() => setPayFor(null)}
+        />
+      ) : null}
       <div className="k-editor">
         <p className="k-table-head">
           <span className={`k-chip ${table.ocupada ? "is-busy" : "is-free"}`}>{status}</span>

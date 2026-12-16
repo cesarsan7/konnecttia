@@ -94,6 +94,17 @@ const envSchema = z
     GEOCODING_URL: z.string().url().optional(),
     /** Identificación que exige Nominatim (nombre de la aplicación y contacto). */
     GEOCODING_USER_AGENT: z.string().min(5).default("Konnecttia/1.0 (soporte@konnecttia.com)"),
+    /**
+     * Sunmi Cloud (impresoras NT311). `SUNMI_APP_ID` y `SUNMI_APP_KEY` los da el portal de socios de
+     * Sunmi (una aplicación por entorno: staging y producción no comparten claves). Sin ellas, las
+     * impresoras Sunmi no se pueden dar de alta ni imprimen. Nunca se envían al navegador.
+     */
+    SUNMI_APP_ID: z.string().min(3).optional(),
+    SUNMI_APP_KEY: z.string().min(8).optional(),
+    /** Cada cuántos segundos el avisador busca trabajos pendientes en impresoras Sunmi. */
+    SUNMI_NOTIFY_INTERVAL_SECONDS: z.coerce.number().int().min(2).max(300).default(5),
+    /** Segundos antes de volver a avisar a una impresora que sigue con trabajos pendientes. */
+    SUNMI_RENOTIFY_SECONDS: z.coerce.number().int().min(10).max(3600).default(30),
     /** Carpeta con las migraciones `NNNN_*.sql` (en la imagen: `/app/migrations`). */
     MIGRATIONS_DIR: z.string().min(1).default("../../packages/db/migrations"),
   })
@@ -111,6 +122,13 @@ const envSchema = z
         code: "custom",
         path: ["STRIPE_WEBHOOK_SECRET"],
         message: "obligatorio si hay STRIPE_SECRET_KEY (sin él no se confirman los pagos)",
+      });
+    }
+    if (Boolean(env.SUNMI_APP_ID) !== Boolean(env.SUNMI_APP_KEY)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SUNMI_APP_KEY"],
+        message: "SUNMI_APP_ID y SUNMI_APP_KEY van juntas",
       });
     }
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
